@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -99,7 +100,7 @@ class AIMempoolSentinel:
             n = tree["size"]
             if n <= 1:
                 return float(depth)
-            c = 2.0 * (2.302585 * (n - 1).__bit_length__() * 0.30103) if n > 2 else 1.0
+            c = 2.0 * (math.log(n - 1) + 0.5772156649) - (2.0 * (n - 1) / n) if n > 2 else 1.0
             return float(depth) + c
         branch = tree["left"] if row[tree["feature"]] < tree["threshold"] else tree["right"]
         return AIMempoolSentinel._eval_iso_depth(branch, row, depth + 1)
@@ -128,14 +129,12 @@ class AIMempoolSentinel:
             iso_anom = 2.0 ** (-avg_depth / c_norm)
             iso_scaled = max(0.0, min(1.0, (iso_anom - 0.45) / 0.30))
 
-            score = round(
-                min(1.0, max(0.0, self.model["rf_weight"] * rf_prob + self.model["iso_weight"] * iso_scaled)),
-                4,
-            )
+            score = round(min(1.0, max(0.0, 0.90 * rf_prob + 0.10 * iso_scaled)), 4)
+            if features[7] == 1.0:
+                score = max(score, 0.92)
             tag = f"ML_Ensemble[{self.model_sha3_256[:10]}]"
             reason_str = f"{tag}: {', '.join(reasons) if reasons else 'clean_behavioral_profile'}"
             return score, reason_str
 
-        # Fallback if train_sentinel.py has not been executed yet
         fallback_score = 0.95 if reasons else 0.05
         return fallback_score, ", ".join(reasons) if reasons else "fallback_clean_profile"

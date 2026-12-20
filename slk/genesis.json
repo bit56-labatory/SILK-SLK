@@ -41,6 +41,8 @@
   },
   "ai_sentinel_params": {
     "mempool_risk_scoring_enabled": true,
+    "model_id": "silk-sentinel-ensemble-v1",
+    "model_sha3_256": "392372f601c5948cd00cbf5b9a6f26517afd8c168c5e54907cf9d8f9b07ce25a",
     "quarantine_risk_threshold": 0.85,
     "autonomous_circuit_breaker_enabled": true
   },
