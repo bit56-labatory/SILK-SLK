@@ -1,0 +1,19 @@
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Silk (SLK) local runtime databases & encrypted test keystores
+slk/silk_ledger.db*
+slk/keystores/*.keystore.json
+
+# Local scratch & temporary generator scripts
+slk/throw-aways/
+*.tmp
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/

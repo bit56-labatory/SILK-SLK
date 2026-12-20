@@ -1,0 +1,63 @@
+{
+  "genesis_time": "2027-01-01T00:00:00Z",
+  "chain_id": "silk-mainnet-1",
+  "protocol_version": "1.0.0-alpha",
+  "native_currency": {
+    "name": "Silk",
+    "symbol": "SLK",
+    "base_denom": "uslk",
+    "decimals": 8,
+    "initial_supply_slk": "1000000000",
+    "max_supply_slk": "1000000000",
+    "monetary_model": "fixed_cap_fee_burn_and_staking",
+    "settlement_stable_denom": "susd"
+  },
+  "consensus_params": {
+    "algorithm": "SilkBFT-PoS",
+    "target_block_time_ms": 1000,
+    "finality": "instant_single_slot",
+    "quorum_threshold_numerator": 2,
+    "quorum_threshold_denominator": 3,
+    "max_block_bytes": 4194304,
+    "max_tx_per_block": 10000,
+    "validator_slash_double_sign": "0.05000000",
+    "validator_slash_downtime": "0.00500000"
+  },
+  "cryptography_suite": {
+    "hash_algorithm": "SHA3-256",
+    "signature_scheme": "HYBRID_ED25519_ML_DSA_65",
+    "kem_transport_scheme": "ML-KEM-1024",
+    "fallback_stateless_sig": "SLH-DSA-SHA2-128f"
+  },
+  "compliance_and_rail_params": {
+    "iso20022_native_support": true,
+    "zk_kyc_enforced_tiers": {
+      "tier_0_unverified_micro_limit_usd": "50.00",
+      "tier_1_retail_verified_limit_usd": "10000.00",
+      "tier_2_institutional_sovereign": "unlimited"
+    },
+    "travel_rule_threshold_usd": "1000.00",
+    "sanctions_oracle_screening": "mandatory_pre_finality"
+  },
+  "ai_sentinel_params": {
+    "mempool_risk_scoring_enabled": true,
+    "quarantine_risk_threshold": 0.85,
+    "autonomous_circuit_breaker_enabled": true
+  },
+  "initial_allocation_uslk": {
+    "ecosystem_and_sovereign_grants": "35000000000000000",
+    "public_liquidity_and_market_making": "25000000000000000",
+    "validator_staking_rewards_vault": "20000000000000000",
+    "core_protocol_treasury_4yr_vesting": "12000000000000000",
+    "seed_and_strategic_investors_3yr_vesting": "8000000000000000"
+  },
+  "initial_validators": [
+    {
+      "moniker": "silk-genesis-validator-01",
+      "jurisdiction": "US",
+      "power": "1000000",
+      "pub_key_ed25519": "<BASE64_ED25519_PUBKEY>",
+      "pub_key_mldsa65": "<BASE64_MLDSA65_PUBKEY>"
+    }
+  ]
+}
