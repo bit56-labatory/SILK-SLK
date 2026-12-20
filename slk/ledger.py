@@ -15,7 +15,7 @@ class SilkLedgerNode:
         self.chain_id = genesis["chain_id"]
         self.db_path = db_path or (Path(__file__).resolve().parent / "silk_ledger.db")
 
-        self.conn = sqlite3.connect(str(self.db_path))
+        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self._configure_hardened_db()
 
