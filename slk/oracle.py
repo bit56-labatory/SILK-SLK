@@ -1,10 +1,13 @@
+import json
 import sqlite3
+import time
+import urllib.request
 from dataclasses import dataclass, field
 from typing import Dict, List
 
 @dataclass
 class SilkLiquidityEngine:
-    """Persistent SLK/XAU (Gold), SLK/USD, sUSD & Multi-Crypto Engine backed by SQLite."""
+    """Live Multi-Crypto + Gold (XAU) Price Oracle & SLK/XAU AMM Pool."""
 
     conn: sqlite3.Connection
     slk_reserve: float = 1_000_000.0
@@ -13,6 +16,8 @@ class SilkLiquidityEngine:
     gbp_usd_rate: float = 1.27
     swap_fee_rate: float = 0.003
     fees_collected_usd: float = 0.0
+    last_feed_fetch: float = 0.0
+    feed_source: str = "Cached Reference Oracle"
     price_history: List[float] = field(
         default_factory=lambda: [0.46, 0.475, 0.47, 0.488, 0.492, 0.50]
     )
@@ -22,6 +27,10 @@ class SilkLiquidityEngine:
             "BTC": 96_500.00,
             "ETH": 3_420.00,
             "SOL": 215.00,
+            "XRP": 2.45,
+            "ADA": 0.98,
+            "AVAX": 42.50,
+            "LINK": 24.80,
         }
     )
 
@@ -50,6 +59,40 @@ class SilkLiquidityEngine:
                 );
                 """
             )
+        self.refresh_live_feeds()
+
+    def refresh_live_feeds(self):
+        """Fetches live crypto & tokenized gold (PAXG -> XAU) prices every 60 seconds."""
+        now = time.time()
+        if (now - self.last_feed_fetch) < 60.0:
+            return
+        self.last_feed_fetch = now
+        url = (
+            "https://coingecko.com"
+            "?ids=bitcoin,ethereum,solana,ripple,cardano,avalanche-2,chainlink,pax-gold"
+            "&vs_currencies=usd"
+        )
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Silk-L1-Oracle/1.0"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            mapping = {
+                "bitcoin": "BTC",
+                "ethereum": "ETH",
+                "solana": "SOL",
+                "ripple": "XRP",
+                "cardano": "ADA",
+                "avalanche-2": "AVAX",
+                "chainlink": "LINK",
+            }
+            for cg_id, sym in mapping.items():
+                if cg_id in data and "usd" in data[cg_id]:
+                    self.crypto_prices_usd[sym] = float(data[cg_id]["usd"])
+            if "pax-gold" in data and "usd" in data["pax-gold"]:
+                self.xau_usd_price = float(data["pax-gold"]["usd"])
+            self.feed_source = "Live Market Feed (CoinGecko + LBMA/PAXG Gold)"
+        except Exception:
+            self.feed_source = "Fallback Market Feed (Offline/Rate-Limited)"
 
     def _record_price_tick(self):
         xau_per_slk = self.xau_reserve_oz / self.slk_reserve
@@ -62,7 +105,10 @@ class SilkLiquidityEngine:
         cur.execute("SELECT COUNT(*) AS cnt FROM user_assets WHERE address = ?;", (address,))
         if cur.fetchone()["cnt"] == 0:
             with self.conn:
-                for sym, bal in [("sUSD", default_susd), ("XAU", 0.0), ("BTC", 0.0), ("ETH", 0.0)]:
+                all_syms = [("sUSD", default_susd), ("XAU", 0.0)] + [
+                    (sym, 0.0) for sym in self.crypto_prices_usd.keys()
+                ]
+                for sym, bal in all_syms:
                     self.conn.execute(
                         "INSERT INTO user_assets (address, symbol, balance) VALUES (?, ?, ?);",
                         (address, sym, bal),
@@ -70,6 +116,7 @@ class SilkLiquidityEngine:
 
     def get_portfolio(self, address: str, slk_balance: float) -> dict:
         self.ensure_user_portfolio(address)
+        self.refresh_live_feeds()
         cur = self.conn.cursor()
         cur.execute("SELECT symbol, balance FROM user_assets WHERE address = ?;", (address,))
         assets = {row["symbol"]: round(float(row["balance"]), 6) for row in cur.fetchall()}
@@ -77,11 +124,13 @@ class SilkLiquidityEngine:
 
         slk_usd_val = slk_balance * rates["slk_usd"]
         xau_usd_val = assets.get("XAU", 0.0) * self.xau_usd_price
-        btc_usd_val = assets.get("BTC", 0.0) * self.crypto_prices_usd["BTC"]
-        eth_usd_val = assets.get("ETH", 0.0) * self.crypto_prices_usd["ETH"]
         susd_val = assets.get("sUSD", 0.0)
 
-        total_usd = round(susd_val + slk_usd_val + xau_usd_val + btc_usd_val + eth_usd_val, 2)
+        crypto_usd_total = 0.0
+        for sym, price in self.crypto_prices_usd.items():
+            crypto_usd_total += assets.get(sym, 0.0) * price
+
+        total_usd = round(susd_val + slk_usd_val + xau_usd_val + crypto_usd_total, 2)
         return {
             "address": address,
             "total_usd": total_usd,
@@ -90,10 +139,8 @@ class SilkLiquidityEngine:
             "SLK_usd": round(slk_usd_val, 2),
             "XAU_oz": round(assets.get("XAU", 0.0), 6),
             "XAU_usd": round(xau_usd_val, 2),
-            "BTC": round(assets.get("BTC", 0.0), 6),
-            "BTC_usd": round(btc_usd_val, 2),
-            "ETH": round(assets.get("ETH", 0.0), 6),
-            "ETH_usd": round(eth_usd_val, 2),
+            "crypto_usd_total": round(crypto_usd_total, 2),
+            "holdings": assets,
         }
 
     def credit_susd(self, address: str, amount_usd: float, reason: str):
@@ -125,7 +172,9 @@ class SilkLiquidityEngine:
                 "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'SILK_PAY', ?, ?);",
                 (sender_addr, f"Sent ${amount_usd:.2f} sUSD ({note})", amount_usd),
             )
+
     def get_market_rates(self) -> dict:
+        self.refresh_live_feeds()
         slk_per_xau = self.slk_reserve / self.xau_reserve_oz
         xau_per_slk = self.xau_reserve_oz / self.slk_reserve
         slk_usd = xau_per_slk * self.xau_usd_price
@@ -134,6 +183,7 @@ class SilkLiquidityEngine:
 
         return {
             "pair": "SLK/XAU",
+            "feed_source": self.feed_source,
             "susd_peg": 1.00,
             "slk_usd": round(slk_usd, 4),
             "slk_gbp": round(slk_gbp, 4),
@@ -145,11 +195,7 @@ class SilkLiquidityEngine:
             "pool_tvl_usd": round(tvl_usd, 2),
             "fees_collected_usd": round(self.fees_collected_usd, 2),
             "price_history": self.price_history,
-            "crypto_pairs": {
-                "BTC/sUSD": self.crypto_prices_usd["BTC"],
-                "ETH/sUSD": self.crypto_prices_usd["ETH"],
-                "SOL/sUSD": self.crypto_prices_usd["SOL"],
-            },
+            "crypto_pairs": {f"{sym}/sUSD": price for sym, price in self.crypto_prices_usd.items()},
         }
 
     def swap_xau_for_slk(self, xau_oz_in: float) -> dict:
@@ -205,13 +251,13 @@ class SilkLiquidityEngine:
         if usd_amount <= 0:
             raise ValueError("Order amount must be greater than $0.")
         self.ensure_user_portfolio(address)
+        self.refresh_live_feeds()
         fee_usd = round(usd_amount * 0.002, 4)
 
-        asset_map = {"SLK/XAU": "XAU", "BTC/sUSD": "BTC", "ETH/sUSD": "ETH"}
-        if pair not in asset_map:
+        target_sym = "XAU" if pair == "SLK/XAU" else pair.split("/")[0]
+        if target_sym != "XAU" and target_sym not in self.crypto_prices_usd:
             raise ValueError(f"Unsupported pair: {pair}")
 
-        target_sym = asset_map[pair]
         unit_price = self.xau_usd_price if target_sym == "XAU" else self.crypto_prices_usd[target_sym]
         cur = self.conn.cursor()
 
@@ -225,7 +271,13 @@ class SilkLiquidityEngine:
                 self.swap_xau_for_slk(qty)
             with self.conn:
                 self.conn.execute("UPDATE user_assets SET balance = balance - ? WHERE address = ? AND symbol = 'sUSD';", (usd_amount, address))
-                self.conn.execute("UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = ?;", (qty, address, target_sym))
+                self.conn.execute(
+                    """
+                    INSERT INTO user_assets (address, symbol, balance) VALUES (?, ?, ?)
+                    ON CONFLICT(address, symbol) DO UPDATE SET balance = balance + excluded.balance;
+                    """,
+                    (address, target_sym, qty),
+                )
                 self.conn.execute(
                     "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'TRADE', ?, ?);",
                     (address, f"Bought {qty} {target_sym} @ ${unit_price:,.2f}", usd_amount),
@@ -233,7 +285,8 @@ class SilkLiquidityEngine:
         else:
             qty_needed = round(usd_amount / unit_price, 6)
             cur.execute("SELECT balance FROM user_assets WHERE address = ? AND symbol = ?;", (address, target_sym))
-            asset_bal = float(cur.fetchone()["balance"])
+            row = cur.fetchone()
+            asset_bal = float(row["balance"]) if row else 0.0
             if asset_bal < qty_needed:
                 raise ValueError(f"Insufficient {target_sym} ({asset_bal} < {qty_needed}).")
             net_usd = round(usd_amount - fee_usd, 2)
