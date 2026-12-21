@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from wallet import HybridPQCWallet, USLK_PER_SLK, HAS_LIBOQS
 from sentinel import SilkTransaction
 from ledger import SilkLedgerNode
+from oracle import SilkLiquidityEngine
 
 BASE_DIR = Path(__file__).resolve().parent
 GENESIS_PATH = BASE_DIR / "genesis.json"
@@ -17,6 +18,7 @@ with open(GENESIS_PATH, "r", encoding="utf-8") as f:
     GENESIS_CFG = json.load(f)
 
 node = SilkLedgerNode(GENESIS_CFG)
+liquidity_pool = SilkLiquidityEngine()
 
 app = FastAPI(
     title="Silk (SLK) Sovereign Layer-1 Node API",
@@ -24,13 +26,11 @@ app = FastAPI(
     version=GENESIS_CFG.get("protocol_version", "1.0.0-alpha"),
 )
 
-
 class CreateWalletRequest(BaseModel):
     label: str = Field(..., example="Merchant_ACC_01")
     kyc_tier: int = Field(0, ge=0, le=2, example=1)
     passphrase: str = Field(..., min_length=8, example="strong-pass-2026!")
     initial_grant_slk: float = Field(0.0, ge=0.0, example=250.0)
-
 
 class SendPaymentRequest(BaseModel):
     sender_label: str = Field(..., example="Merchant_ACC_01")
@@ -41,6 +41,10 @@ class SendPaymentRequest(BaseModel):
     iso20022_end_to_end_id: Optional[str] = Field(None, example="ISO20022-E2E-1001")
     travel_rule_envelope: Optional[str] = Field(None, example="ENC_TRISA_PAYLOAD_V1")
     tx_type: str = Field("PAYMENT", example="PAYMENT")
+
+class SwapRequest(BaseModel):
+    direction: str = Field(..., example="XAU_TO_SLK")
+    amount: float = Field(..., gt=0.0, example=5.0)
 
 @app.get("/", response_class=HTMLResponse)
 def serve_dashboard():
@@ -65,6 +69,20 @@ def list_wallets():
         })
     return {"wallets": wallets}
 
+@app.get("/market")
+def get_market_overview():
+    return liquidity_pool.get_market_rates()
+
+@app.post("/market/swap")
+def execute_pool_swap(req: SwapRequest):
+    try:
+        if req.direction == "XAU_TO_SLK":
+            return liquidity_pool.swap_xau_for_slk(req.amount)
+        elif req.direction == "SLK_TO_XAU":
+            return liquidity_pool.swap_slk_for_xau(req.amount)
+        raise HTTPException(status_code=400, detail="Invalid direction. Use XAU_TO_SLK or SLK_TO_XAU.")
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
 
 @app.get("/status")
 def get_node_status():
@@ -79,7 +97,6 @@ def get_node_status():
         "quarantined_total": len(node.quarantine),
         "pqc_backend": "liboqs ML-DSA-65 Native" if HAS_LIBOQS else "Hybrid PQC Reference Mode",
     }
-
 
 @app.post("/wallets/create")
 def create_wallet(req: CreateWalletRequest):
@@ -101,7 +118,6 @@ def create_wallet(req: CreateWalletRequest):
         "keystore_saved": str(ks_path.name),
     }
 
-
 @app.get("/balance/{address}")
 def get_balance(address: str):
     bal_uslk = node.balances.get(address, 0)
@@ -111,7 +127,6 @@ def get_balance(address: str):
         "balance_slk": bal_uslk / USLK_PER_SLK,
         "nonce": node.nonces.get(address, 0),
     }
-
 
 @app.post("/tx/send")
 def send_transaction(req: SendPaymentRequest):
@@ -154,19 +169,15 @@ def send_transaction(req: SendPaymentRequest):
         "nonce": tx.nonce,
     }
 
-
 @app.post("/blocks/seal")
 def seal_new_block():
-    block = node.seal_block()
-    return block
-
+    return node.seal_block()
 
 @app.get("/blocks/{height}")
 def get_block(height: int):
     if height < 0 or height >= len(node.chain):
         raise HTTPException(status_code=404, detail=f"Block height {height} not found.")
     return node.chain[height]
-
 
 @app.get("/quarantine")
 def get_quarantined_transactions():

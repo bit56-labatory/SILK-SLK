@@ -110,6 +110,33 @@
   </div>
 
   <div class="card" style="margin-bottom:24px;">
+    <h2>SLK / XAU (Gold) AMM Liquidity Pool &amp; Global FX Oracle</h2>
+    <div class="grid-4" style="margin-bottom:12px;">
+      <div><div class="stat-label">SLK / USD Spot</div><div class="stat-val" style="color:var(--green);" id="m-slk-usd">-</div></div>
+      <div><div class="stat-label">SLK / GBP Spot</div><div class="stat-val" id="m-slk-gbp">-</div></div>
+      <div><div class="stat-label">SLK / XAU (1 oz Gold)</div><div class="stat-val" style="color:#facc15;" id="m-slk-xau">-</div></div>
+      <div><div class="stat-label">Pool TVL (SLK + Gold)</div><div class="stat-val" id="m-tvl">-</div></div>
+    </div>
+    <div class="mono" style="color:var(--muted); margin-bottom:12px;" id="m-reserves">Loading pool reserves...</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; align-items:end;">
+      <div>
+        <label>Swap Direction</label>
+        <select id="swap-dir">
+          <option value="XAU_TO_SLK">Buy SLK with Gold (XAU oz -&gt; SLK)</option>
+          <option value="SLK_TO_XAU">Sell SLK for Gold (SLK -&gt; XAU oz)</option>
+        </select>
+      </div>
+      <div>
+        <label>Input Amount (oz XAU or SLK)</label>
+        <input id="swap-amt" type="number" step="0.1" value="5" />
+      </div>
+      <div>
+        <button style="margin-top:0; background:#facc15; color:#1a1400;" onclick="executeSwap()">Execute AMM Swap</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
     <h2>Encrypted Keystore Wallets (Click Address to Copy)</h2>
     <table>
       <thead><tr><th>Label</th><th>Address</th><th>KYC Tier</th><th>Balance (SLK)</th><th>Nonce</th></tr></thead>
@@ -198,6 +225,14 @@
           <td>${(r.amount_uslk / 100000000).toLocaleString()}</td>
           <td class="mono">${r.reason}</td>
         </tr>`).join("");
+
+    const mkt = await (await fetch("/market")).json();
+    document.getElementById("m-slk-usd").textContent = `$${mkt.slk_usd.toFixed(4)}`;
+    document.getElementById("m-slk-gbp").textContent = `£${mkt.slk_gbp.toFixed(4)}`;
+    document.getElementById("m-slk-xau").textContent = `${mkt.slk_per_xau.toLocaleString()} SLK`;
+    document.getElementById("m-tvl").textContent = `$${mkt.pool_tvl_usd.toLocaleString()}`;
+    document.getElementById("m-reserves").textContent =
+      `Pool Reserves: ${mkt.slk_reserve.toLocaleString()} SLK + ${mkt.xau_reserve_oz} oz XAU ($${mkt.xau_usd}/oz) | LP Fees Earned: $${mkt.fees_collected_usd}`;
   }
 
   async function createWallet() {
@@ -279,8 +314,27 @@
     refreshAll();
   }
 
+  async function executeSwap() {
+    const res = await fetch("/market/swap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        direction: document.getElementById("swap-dir").value,
+        amount: parseFloat(document.getElementById("swap-amt").value)
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail, true);
+    const summary = data.side === "BUY_SLK_WITH_GOLD"
+      ? `Swapped ${data.xau_in_oz} oz Gold -> ${data.slk_out.toLocaleString()} SLK ($${data.usd_value.toLocaleString()})`
+      : `Swapped ${data.slk_in.toLocaleString()} SLK -> ${data.xau_out_oz} oz Gold ($${data.usd_value.toLocaleString()})`;
+    showToast(summary);
+    refreshAll();
+  }
+
   refreshAll();
 </script>
 </body>
 </html>
+
 
