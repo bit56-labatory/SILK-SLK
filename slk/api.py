@@ -18,57 +18,79 @@ with open(GENESIS_PATH, "r", encoding="utf-8") as f:
     GENESIS_CFG = json.load(f)
 
 node = SilkLedgerNode(GENESIS_CFG)
-liquidity_pool = SilkLiquidityEngine()
+liquidity_pool = SilkLiquidityEngine(node.conn)
 
 def _seed_demo_wallets():
-    """Provisions pre-funded encrypted demo wallets if none exist (ideal for cloud demos)."""
     KEYSTORE_DIR.mkdir(parents=True, exist_ok=True)
     demo_accounts = [
-        ("GlobalBank_NY_Tier2", 2, "strong-pass-2026!", 25_000.0),
-        ("Merchant_ACC_Tier1", 1, "strong-pass-2026!", 1_500.0),
+        ("GlobalBank_NY_Tier2", 2, "strong-pass-2026!", 25_000.0, 5_000.0),
+        ("Merchant_ACC_Tier1", 1, "strong-pass-2026!", 1_500.0, 500.0),
+        ("Scholar_Grad_2027", 1, "strong-pass-2026!", 200.0, 100.0),
     ]
-    for label, tier, passphrase, grant_slk in demo_accounts:
+    for label, tier, passphrase, grant_slk, start_susd in demo_accounts:
         ks_path = KEYSTORE_DIR / f"{label.lower()}.keystore.json"
         if not ks_path.exists():
             wallet = HybridPQCWallet(label, kyc_tier=tier)
             wallet.save_keystore(KEYSTORE_DIR, passphrase)
             if node.balances.get(wallet.address, 0) == 0:
                 node.fund_test_account(wallet.address, grant_slk)
+            liquidity_pool.ensure_user_portfolio(wallet.address, default_susd=start_susd)
 
 _seed_demo_wallets()
 
 app = FastAPI(
-    title="Silk (SLK) Sovereign Layer-1 Node API",
-    description="Post-Quantum, Compliance-Aware, AI-Defended Settlement Network RPC/REST Interface",
+    title="Silk (SLK) Sovereign Layer-1 & Consumer App API",
+    description="Post-Quantum, Compliance-Aware, AI-Defended Settlement Network & Silk App",
     version=GENESIS_CFG.get("protocol_version", "1.0.0-alpha"),
 )
-
 class CreateWalletRequest(BaseModel):
-    label: str = Field(..., example="Merchant_ACC_01")
-    kyc_tier: int = Field(0, ge=0, le=2, example=1)
+    label: str = Field(..., example="Student_Jane_2027")
+    kyc_tier: int = Field(1, ge=0, le=2, example=1)
     passphrase: str = Field(..., min_length=8, example="strong-pass-2026!")
-    initial_grant_slk: float = Field(0.0, ge=0.0, example=250.0)
+    initial_grant_slk: float = Field(100.0, ge=0.0, example=100.0)
 
 class SendPaymentRequest(BaseModel):
-    sender_label: str = Field(..., example="Merchant_ACC_01")
-    sender_passphrase: str = Field(..., example="strong-pass-2026!")
-    recipient_address: str = Field(..., example="silk1...")
-    amount_slk: float = Field(..., gt=0.0, example=15.0)
-    usd_equivalent: float = Field(..., gt=0.0, example=15.0)
-    iso20022_end_to_end_id: Optional[str] = Field(None, example="ISO20022-E2E-1001")
-    travel_rule_envelope: Optional[str] = Field(None, example="ENC_TRISA_PAYLOAD_V1")
-    tx_type: str = Field("PAYMENT", example="PAYMENT")
+    sender_label: str
+    sender_passphrase: str
+    recipient_address: str
+    amount_slk: float = Field(..., gt=0.0)
+    usd_equivalent: float = Field(..., gt=0.0)
+    iso20022_end_to_end_id: Optional[str] = None
+    travel_rule_envelope: Optional[str] = None
+    tx_type: str = "PAYMENT"
+
+class SusdPayRequest(BaseModel):
+    sender_label: str
+    sender_passphrase: str
+    recipient_address: str
+    usd_amount: float = Field(..., gt=0.0)
+    note: str = "Merchant QR Payment"
 
 class SwapRequest(BaseModel):
-    direction: str = Field(..., example="XAU_TO_SLK")
-    amount: float = Field(..., gt=0.0, example=5.0)
+    direction: str
+    amount: float = Field(..., gt=0.0)
+
+class OrderRequest(BaseModel):
+    wallet_label: str
+    passphrase: str
+    pair: str
+    side: str
+    usd_amount: float = Field(..., gt=0.0)
+
+class AcademyClaimRequest(BaseModel):
+    wallet_label: str
+    module_title: str
+    grant_usd: float = Field(..., gt=0.0, le=100.0)
 
 @app.get("/", response_class=HTMLResponse)
 def serve_dashboard():
     html_path = BASE_DIR / "dashboard.html"
-    if not html_path.exists():
-        return "<h1>Silk (SLK) Node Online</h1><p>Create slk/dashboard.html or visit <a href='/docs'>/docs</a>.</p>"
-    return html_path.read_text(encoding="utf-8")
+    return html_path.read_text(encoding="utf-8") if html_path.exists() else "<h1>Silk Node Online</h1>"
+
+@app.get("/app", response_class=HTMLResponse)
+def serve_silk_consumer_app():
+    app_path = BASE_DIR / "app.html"
+    return app_path.read_text(encoding="utf-8") if app_path.exists() else "<h1>Silk App</h1>"
 
 @app.get("/wallets")
 def list_wallets():
@@ -77,14 +99,23 @@ def list_wallets():
     for file in sorted(KEYSTORE_DIR.glob("*.keystore.json")):
         doc = json.loads(file.read_text(encoding="utf-8"))
         addr = doc["address"]
+        slk_bal = node.balances.get(addr, 0) / USLK_PER_SLK
+        portfolio = liquidity_pool.get_portfolio(addr, slk_bal)
         wallets.append({
             "label": doc["label"],
             "address": addr,
             "kyc_tier": doc["kyc_tier"],
-            "balance_slk": node.balances.get(addr, 0) / USLK_PER_SLK,
+            "balance_slk": slk_bal,
             "nonce": node.nonces.get(addr, 0),
+            "portfolio": portfolio,
         })
     return {"wallets": wallets}
+
+@app.get("/activity/{address}")
+def get_user_activity(address: str):
+    cur = node.conn.cursor()
+    cur.execute("SELECT * FROM app_activity WHERE address = ? ORDER BY id DESC LIMIT 15;", (address,))
+    return {"records": [dict(r) for r in cur.fetchall()]}
 
 @app.get("/market")
 def get_market_overview():
@@ -97,29 +128,73 @@ def execute_pool_swap(req: SwapRequest):
             return liquidity_pool.swap_xau_for_slk(req.amount)
         elif req.direction == "SLK_TO_XAU":
             return liquidity_pool.swap_slk_for_xau(req.amount)
-        raise HTTPException(status_code=400, detail="Invalid direction. Use XAU_TO_SLK or SLK_TO_XAU.")
+        raise HTTPException(status_code=400, detail="Use XAU_TO_SLK or SLK_TO_XAU.")
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
-
-class OrderRequest(BaseModel):
-    pair: str = Field(..., example="SLK/USD")
-    side: str = Field(..., example="BUY")
-    usd_amount: float = Field(..., gt=0.0, example=100.0)
-
-@app.get("/app", response_class=HTMLResponse)
-def serve_silk_consumer_app():
-    app_path = BASE_DIR / "app.html"
-    if not app_path.exists():
-        return "<h1>Silk App</h1><p>Create slk/app.html</p>"
-    return app_path.read_text(encoding="utf-8")
+@app.post("/app/pay-susd")
+def pay_with_susd(req: SusdPayRequest):
+    ks_path = KEYSTORE_DIR / f"{req.sender_label.lower()}.keystore.json"
+    if not ks_path.exists():
+        raise HTTPException(status_code=404, detail="Sender wallet not found.")
+    try:
+        wallet = HybridPQCWallet.load_keystore(ks_path, req.sender_passphrase)
+        liquidity_pool.spend_susd(wallet.address, req.recipient_address, req.usd_amount, req.note)
+        return {"status": f"Paid ${req.usd_amount:.2f} sUSD ({req.note})"}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
 
 @app.post("/market/order")
 def place_market_order(req: OrderRequest):
+    ks_path = KEYSTORE_DIR / f"{req.wallet_label.lower()}.keystore.json"
+    if not ks_path.exists():
+        raise HTTPException(status_code=404, detail="Wallet not found.")
     try:
-        return liquidity_pool.execute_market_order(req.pair, req.side.upper(), req.usd_amount)
+        wallet = HybridPQCWallet.load_keystore(ks_path, req.passphrase)
+    except ValueError as err:
+        raise HTTPException(status_code=401, detail=str(err))
+
+    pair = req.pair.upper()
+    side = req.side.upper()
+    rates = liquidity_pool.get_market_rates()
+
+    try:
+        if pair == "SLK/USD":
+            slk_qty = round(req.usd_amount / rates["slk_usd"], 4)
+            if side == "BUY":
+                liquidity_pool.spend_susd(wallet.address, "silk1vault_public_liquidity_and_market_making", req.usd_amount, f"Buy {slk_qty} SLK")
+                node.fund_test_account(wallet.address, slk_qty)
+                liquidity_pool.slk_reserve = max(10_000.0, liquidity_pool.slk_reserve - slk_qty * 0.25)
+            else:
+                tx = SilkTransaction(
+                    chain_id=node.chain_id,
+                    sender=wallet.address,
+                    recipient="silk1vault_public_liquidity_and_market_making",
+                    amount_uslk=int(round(slk_qty * USLK_PER_SLK)),
+                    usd_equivalent=req.usd_amount,
+                    nonce=node.nonces.get(wallet.address, 0),
+                    sender_kyc_tier=wallet.kyc_tier,
+                )
+                tx.signatures = wallet.sign_payload(tx.canonical_bytes())
+                res = node.submit_transaction(tx)
+                if not res.startswith("[ACCEPTED"):
+                    raise ValueError(res)
+                node.seal_block()
+                liquidity_pool.credit_susd(wallet.address, req.usd_amount, f"Sold {slk_qty} SLK for ${req.usd_amount:.2f} sUSD")
+                liquidity_pool.slk_reserve += slk_qty * 0.25
+            return {"pair": pair, "side": side, "price_usd": rates["slk_usd"], "quantity": slk_qty, "asset": "SLK", "usd_total": req.usd_amount}
+
+        return liquidity_pool.execute_user_trade(wallet.address, pair, side, req.usd_amount)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
 
+@app.post("/academy/claim")
+def claim_academy_grant(req: AcademyClaimRequest):
+    ks_path = KEYSTORE_DIR / f"{req.wallet_label.lower()}.keystore.json"
+    if not ks_path.exists():
+        raise HTTPException(status_code=404, detail="Wallet not found.")
+    doc = json.loads(ks_path.read_text(encoding="utf-8"))
+    liquidity_pool.credit_susd(doc["address"], req.grant_usd, f"Silk Academy: {req.module_title}")
+    return {"status": f"Credited +${req.grant_usd:.2f} sUSD for '{req.module_title}'!"}
 
 @app.get("/status")
 def get_node_status():
@@ -139,38 +214,24 @@ def get_node_status():
 def create_wallet(req: CreateWalletRequest):
     ks_path = KEYSTORE_DIR / f"{req.label.lower()}.keystore.json"
     if ks_path.exists():
-        raise HTTPException(status_code=400, detail=f"Keystore '{req.label}' already exists.")
-
+        raise HTTPException(status_code=400, detail=f"Wallet '{req.label}' already exists.")
     wallet = HybridPQCWallet(req.label, kyc_tier=req.kyc_tier)
     wallet.save_keystore(KEYSTORE_DIR, req.passphrase)
-
     if req.initial_grant_slk > 0:
         node.fund_test_account(wallet.address, req.initial_grant_slk)
-
-    return {
-        "label": wallet.label,
-        "address": wallet.address,
-        "kyc_tier": wallet.kyc_tier,
-        "balance_slk": node.balances.get(wallet.address, 0) / USLK_PER_SLK,
-        "keystore_saved": str(ks_path.name),
-    }
+    liquidity_pool.ensure_user_portfolio(wallet.address, default_susd=50.0)
+    return {"label": wallet.label, "address": wallet.address, "kyc_tier": wallet.kyc_tier}
 
 @app.get("/balance/{address}")
 def get_balance(address: str):
     bal_uslk = node.balances.get(address, 0)
-    return {
-        "address": address,
-        "balance_uslk": bal_uslk,
-        "balance_slk": bal_uslk / USLK_PER_SLK,
-        "nonce": node.nonces.get(address, 0),
-    }
+    return {"address": address, "balance_uslk": bal_uslk, "balance_slk": bal_uslk / USLK_PER_SLK, "nonce": node.nonces.get(address, 0)}
 
 @app.post("/tx/send")
 def send_transaction(req: SendPaymentRequest):
     ks_path = KEYSTORE_DIR / f"{req.sender_label.lower()}.keystore.json"
     if not ks_path.exists():
         raise HTTPException(status_code=404, detail=f"Keystore '{req.sender_label}' not found.")
-
     try:
         wallet = HybridPQCWallet.load_keystore(ks_path, req.sender_passphrase)
     except ValueError as err:
@@ -178,7 +239,6 @@ def send_transaction(req: SendPaymentRequest):
 
     pending_from_sender = sum(1 for t in node.mempool if t.sender == wallet.address)
     next_nonce = node.nonces.get(wallet.address, 0) + pending_from_sender
-
     tx = SilkTransaction(
         chain_id=node.chain_id,
         sender=wallet.address,
@@ -192,19 +252,10 @@ def send_transaction(req: SendPaymentRequest):
         tx_type=req.tx_type,
     )
     tx.signatures = wallet.sign_payload(tx.canonical_bytes())
-
     result = node.submit_transaction(tx)
     if result.startswith("[REJECTED]"):
         raise HTTPException(status_code=400, detail=result)
-
-    return {
-        "status": result,
-        "tx_hash": tx.tx_hash(),
-        "sender": tx.sender,
-        "recipient": tx.recipient,
-        "amount_slk": req.amount_slk,
-        "nonce": tx.nonce,
-    }
+    return {"status": result, "tx_hash": tx.tx_hash(), "sender": tx.sender, "recipient": tx.recipient, "amount_slk": req.amount_slk, "nonce": tx.nonce}
 
 @app.post("/blocks/seal")
 def seal_new_block():

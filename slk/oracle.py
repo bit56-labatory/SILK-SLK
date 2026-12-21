@@ -1,10 +1,12 @@
+import sqlite3
 from dataclasses import dataclass, field
 from typing import Dict
 
 @dataclass
 class SilkLiquidityEngine:
-    """Unified SLK/XAU (Gold), SLK/USD, sUSD & Multi-Crypto Market Engine."""
+    """Persistent SLK/XAU (Gold), SLK/USD, sUSD & Multi-Crypto Engine backed by SQLite."""
 
+    conn: sqlite3.Connection
     slk_reserve: float = 1_000_000.0
     xau_reserve_oz: float = 188.679245
     xau_usd_price: float = 2_650.00
@@ -12,7 +14,6 @@ class SilkLiquidityEngine:
     swap_fee_rate: float = 0.003
     fees_collected_usd: float = 0.0
 
-    # Reference spot prices for multi-crypto trading pairs against sUSD
     crypto_prices_usd: Dict[str, float] = field(
         default_factory=lambda: {
             "BTC": 96_500.00,
@@ -21,6 +22,100 @@ class SilkLiquidityEngine:
         }
     )
 
+    def __post_init__(self):
+        with self.conn:
+            self.conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS user_assets (
+                    address TEXT NOT NULL,
+                    symbol TEXT NOT NULL,
+                    balance REAL NOT NULL DEFAULT 0.0 CHECK (balance >= 0.0),
+                    PRIMARY KEY (address, symbol)
+                );
+                CREATE TABLE IF NOT EXISTS app_activity (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp TEXT NOT NULL,
+                    address TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    usd_value REAL NOT NULL
+                );
+                """
+            )
+
+    def ensure_user_portfolio(self, address: str, default_susd: float = 250.0):
+        cur = self.conn.cursor()
+        cur.execute("SELECT COUNT(*) AS cnt FROM user_assets WHERE address = ?;", (address,))
+        if cur.fetchone()["cnt"] == 0:
+            with self.conn:
+                for sym, bal in [("sUSD", default_susd), ("XAU", 0.0), ("BTC", 0.0), ("ETH", 0.0)]:
+                    self.conn.execute(
+                        "INSERT INTO user_assets (address, symbol, balance) VALUES (?, ?, ?);",
+                        (address, sym, bal),
+                    )
+    def get_portfolio(self, address: str, slk_balance: float) -> dict:
+        self.ensure_user_portfolio(address)
+        cur = self.conn.cursor()
+        cur.execute("SELECT symbol, balance FROM user_assets WHERE address = ?;", (address,))
+        assets = {row["symbol"]: round(float(row["balance"]), 6) for row in cur.fetchall()}
+        rates = self.get_market_rates()
+
+        slk_usd_val = slk_balance * rates["slk_usd"]
+        xau_usd_val = assets.get("XAU", 0.0) * self.xau_usd_price
+        btc_usd_val = assets.get("BTC", 0.0) * self.crypto_prices_usd["BTC"]
+        eth_usd_val = assets.get("ETH", 0.0) * self.crypto_prices_usd["ETH"]
+        susd_val = assets.get("sUSD", 0.0)
+
+        total_usd = round(susd_val + slk_usd_val + xau_usd_val + btc_usd_val + eth_usd_val, 2)
+        return {
+            "address": address,
+            "total_usd": total_usd,
+            "sUSD": round(susd_val, 2),
+            "SLK": round(slk_balance, 4),
+            "SLK_usd": round(slk_usd_val, 2),
+            "XAU_oz": round(assets.get("XAU", 0.0), 6),
+            "XAU_usd": round(xau_usd_val, 2),
+            "BTC": round(assets.get("BTC", 0.0), 6),
+            "BTC_usd": round(btc_usd_val, 2),
+            "ETH": round(assets.get("ETH", 0.0), 6),
+            "ETH_usd": round(eth_usd_val, 2),
+        }
+
+    def credit_susd(self, address: str, amount_usd: float, reason: str):
+        self.ensure_user_portfolio(address)
+        with self.conn:
+            self.conn.execute(
+                "UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = 'sUSD';",
+                (amount_usd, address),
+            )
+            self.conn.execute(
+                "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'GRANT', ?, ?);",
+                (address, reason, amount_usd),
+            )
+
+    def spend_susd(self, sender_addr: str, recipient_addr: str, amount_usd: float, note: str):
+        if amount_usd <= 0:
+            raise ValueError("Payment amount must be greater than $0.00.")
+        self.ensure_user_portfolio(sender_addr)
+        self.ensure_user_portfolio(recipient_addr)
+        cur = self.conn.cursor()
+        cur.execute("SELECT balance FROM user_assets WHERE address = ? AND symbol = 'sUSD';", (sender_addr,))
+        bal = float(cur.fetchone()["balance"])
+        if bal < amount_usd:
+            raise ValueError(f"Insufficient sUSD balance (${bal:.2f} < ${amount_usd:.2f}).")
+        with self.conn:
+            self.conn.execute(
+                "UPDATE user_assets SET balance = balance - ? WHERE address = ? AND symbol = 'sUSD';",
+                (amount_usd, sender_addr),
+            )
+            self.conn.execute(
+                "UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = 'sUSD';",
+                (amount_usd, recipient_addr),
+            )
+            self.conn.execute(
+                "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'SILK_PAY', ?, ?);",
+                (sender_addr, f"Sent ${amount_usd:.2f} sUSD ({note})", amount_usd),
+            )
     def get_market_rates(self) -> dict:
         slk_per_xau = self.slk_reserve / self.xau_reserve_oz
         xau_per_slk = self.xau_reserve_oz / self.slk_reserve
@@ -94,37 +189,50 @@ class SilkLiquidityEngine:
             "rates": self.get_market_rates(),
         }
 
-    def execute_market_order(self, pair: str, side: str, usd_amount: float) -> dict:
+    def execute_user_trade(self, address: str, pair: str, side: str, usd_amount: float) -> dict:
         if usd_amount <= 0:
             raise ValueError("Order amount must be greater than $0.")
-        rates = self.get_market_rates()
+        self.ensure_user_portfolio(address)
         fee_usd = round(usd_amount * 0.002, 4)
+
+        asset_map = {"SLK/XAU": "XAU", "BTC/sUSD": "BTC", "ETH/sUSD": "ETH"}
+        if pair not in asset_map:
+            raise ValueError(f"Unsupported pair: {pair}")
+
+        target_sym = asset_map[pair]
+        unit_price = self.xau_usd_price if target_sym == "XAU" else self.crypto_prices_usd[target_sym]
+        cur = self.conn.cursor()
+
+        if side == "BUY":
+            cur.execute("SELECT balance FROM user_assets WHERE address = ? AND symbol = 'sUSD';", (address,))
+            susd_bal = float(cur.fetchone()["balance"])
+            if susd_bal < usd_amount:
+                raise ValueError(f"Insufficient sUSD (${susd_bal:.2f} < ${usd_amount:.2f}).")
+            qty = round((usd_amount - fee_usd) / unit_price, 6)
+            if target_sym == "XAU":
+                self.swap_xau_for_slk(qty)
+            with self.conn:
+                self.conn.execute("UPDATE user_assets SET balance = balance - ? WHERE address = ? AND symbol = 'sUSD';", (usd_amount, address))
+                self.conn.execute("UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = ?;", (qty, address, target_sym))
+                self.conn.execute(
+                    "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'TRADE', ?, ?);",
+                    (address, f"Bought {qty} {target_sym} @ ${unit_price:,.2f}", usd_amount),
+                )
+        else:
+            qty_needed = round(usd_amount / unit_price, 6)
+            cur.execute("SELECT balance FROM user_assets WHERE address = ? AND symbol = ?;", (address, target_sym))
+            asset_bal = float(cur.fetchone()["balance"])
+            if asset_bal < qty_needed:
+                raise ValueError(f"Insufficient {target_sym} ({asset_bal} < {qty_needed}).")
+            net_usd = round(usd_amount - fee_usd, 2)
+            with self.conn:
+                self.conn.execute("UPDATE user_assets SET balance = balance - ? WHERE address = ? AND symbol = ?;", (qty_needed, address, target_sym))
+                self.conn.execute("UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = 'sUSD';", (net_usd, address))
+                self.conn.execute(
+                    "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'TRADE', ?, ?);",
+                    (address, f"Sold {qty_needed} {target_sym} for ${net_usd:.2f} sUSD", net_usd),
+                )
+            qty = qty_needed
+
         self.fees_collected_usd += fee_usd
-
-        if pair == "SLK/USD":
-            price = rates["slk_usd"]
-            qty = round((usd_amount - fee_usd) / price, 4)
-            # Nudge pool slightly to simulate real order-book/AMM price impact
-            if side == "BUY":
-                self.slk_reserve = max(10_000.0, self.slk_reserve - qty * 0.25)
-            else:
-                self.slk_reserve += qty * 0.25
-            return {"pair": pair, "side": side, "price_usd": price, "quantity": qty, "asset": "SLK", "usd_total": usd_amount, "fee_usd": fee_usd, "rates": self.get_market_rates()}
-
-        if pair == "SLK/XAU":
-            if side == "BUY":
-                oz_in = usd_amount / self.xau_usd_price
-                res = self.swap_xau_for_slk(oz_in)
-                return {"pair": pair, "side": side, "price_usd": rates["slk_usd"], "quantity": res["slk_out"], "asset": "SLK (via XAU)", "usd_total": usd_amount, "fee_usd": fee_usd, "rates": res["rates"]}
-            else:
-                slk_in = usd_amount / rates["slk_usd"]
-                res = self.swap_slk_for_xau(slk_in)
-                return {"pair": pair, "side": side, "price_usd": self.xau_usd_price, "quantity": res["xau_out_oz"], "asset": "oz XAU", "usd_total": usd_amount, "fee_usd": fee_usd, "rates": res["rates"]}
-
-        base_symbol = pair.split("/")[0]
-        if base_symbol in self.crypto_prices_usd:
-            price = self.crypto_prices_usd[base_symbol]
-            qty = round((usd_amount - fee_usd) / price, 6)
-            return {"pair": pair, "side": side, "price_usd": price, "quantity": qty, "asset": base_symbol, "usd_total": usd_amount, "fee_usd": fee_usd, "rates": self.get_market_rates()}
-
-        raise ValueError(f"Unsupported trading pair: {pair}")
+        return {"pair": pair, "side": side, "price_usd": unit_price, "quantity": qty, "asset": target_sym, "usd_total": usd_amount}
