@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from wallet import HybridPQCWallet, USLK_PER_SLK, HAS_LIBOQS
@@ -13,6 +14,8 @@ from oracle import SilkLiquidityEngine
 BASE_DIR = Path(__file__).resolve().parent
 GENESIS_PATH = BASE_DIR / "genesis.json"
 KEYSTORE_DIR = BASE_DIR / "keystores"
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 with open(GENESIS_PATH, "r", encoding="utf-8") as f:
     GENESIS_CFG = json.load(f)
@@ -43,6 +46,7 @@ app = FastAPI(
     description="Post-Quantum, Compliance-Aware, AI-Defended Settlement Network & Silk App",
     version=GENESIS_CFG.get("protocol_version", "1.0.0-alpha"),
 )
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 class CreateWalletRequest(BaseModel):
     label: str = Field(..., example="Student_Jane_2027")
     kyc_tier: int = Field(1, ge=0, le=2, example=1)
@@ -77,10 +81,46 @@ class OrderRequest(BaseModel):
     side: str
     usd_amount: float = Field(..., gt=0.0)
 
-class AcademyClaimRequest(BaseModel):
+class QuizSubmitRequest(BaseModel):
     wallet_label: str
-    module_title: str
-    grant_usd: float = Field(..., gt=0.0, le=100.0)
+    module_id: str
+    answer_index: int
+
+ACADEMY_QUIZZES = {
+    "mod1": {
+        "title": "Budgeting & Stable Money (sUSD)",
+        "grant_usd": 25.0,
+        "question": "Why does Silk Pay use 1:1 reserved sUSD for campus coffee & textbook purchases instead of a volatile coin?",
+        "options": [
+            "So $25.00 of lunch & book money stays worth exactly $25.00 at checkout",
+            "Because sUSD has no reserve backing",
+            "To slow down settlement to 3 business days",
+        ],
+        "correct_index": 0,
+    },
+    "mod2": {
+        "title": "Inflation, Gold (XAU) & Asset Allocation",
+        "grant_usd": 25.0,
+        "question": "How does Silk establish transparent commodity price discovery for SLK?",
+        "options": [
+            "By hiding all reserve balances off-chain",
+            "By pairing SLK directly against tokenized physical gold (SLK/XAU) liquidity pools",
+            "By printing unlimited new SLK every week",
+        ],
+        "correct_index": 1,
+    },
+    "mod3": {
+        "title": "AI Security & Post-Quantum Safety",
+        "grant_usd": 50.0,
+        "question": "What does Silk's AI Mempool Sentinel do if a hacker attempts a 99% flash-drain attack?",
+        "options": [
+            "It waits until after the money is stolen to send an email",
+            "It quarantines the malicious transaction pre-finality before it enters a block",
+            "It disables encryption on the user's keystore",
+        ],
+        "correct_index": 1,
+    },
+}
 
 @app.get("/", response_class=HTMLResponse)
 def serve_dashboard():
@@ -110,12 +150,41 @@ def list_wallets():
             "portfolio": portfolio,
         })
     return {"wallets": wallets}
-
 @app.get("/activity/{address}")
 def get_user_activity(address: str):
     cur = node.conn.cursor()
     cur.execute("SELECT * FROM app_activity WHERE address = ? ORDER BY id DESC LIMIT 15;", (address,))
     return {"records": [dict(r) for r in cur.fetchall()]}
+
+@app.get("/academy/quizzes")
+def get_academy_quizzes():
+    return {
+        k: {"title": v["title"], "grant_usd": v["grant_usd"], "question": v["question"], "options": v["options"]}
+        for k, v in ACADEMY_QUIZZES.items()
+    }
+
+@app.post("/academy/submit")
+def submit_academy_quiz(req: QuizSubmitRequest):
+    quiz = ACADEMY_QUIZZES.get(req.module_id)
+    if not quiz:
+        raise HTTPException(status_code=404, detail="Quiz module not found.")
+    if req.answer_index != quiz["correct_index"]:
+        raise HTTPException(status_code=400, detail="Incorrect answer—review the concept and try again!")
+
+    ks_path = KEYSTORE_DIR / f"{req.wallet_label.lower()}.keystore.json"
+    if not ks_path.exists():
+        raise HTTPException(status_code=404, detail="Wallet not found.")
+    addr = json.loads(ks_path.read_text(encoding="utf-8"))["address"]
+
+    cur = node.conn.cursor()
+    cur.execute("SELECT COUNT(*) AS cnt FROM completed_quizzes WHERE address = ? AND module_id = ?;", (addr, req.module_id))
+    if cur.fetchone()["cnt"] > 0:
+        raise HTTPException(status_code=400, detail="Grant already claimed for this module!")
+
+    with node.conn:
+        node.conn.execute("INSERT INTO completed_quizzes (address, module_id) VALUES (?, ?);", (addr, req.module_id))
+    liquidity_pool.credit_susd(addr, quiz["grant_usd"], f"Silk Academy Passed: {quiz['title']}")
+    return {"status": f"Passed! +${quiz['grant_usd']:.2f} sUSD graduation grant credited."}
 
 @app.get("/market")
 def get_market_overview():
@@ -131,6 +200,7 @@ def execute_pool_swap(req: SwapRequest):
         raise HTTPException(status_code=400, detail="Use XAU_TO_SLK or SLK_TO_XAU.")
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+
 @app.post("/app/pay-susd")
 def pay_with_susd(req: SusdPayRequest):
     ks_path = KEYSTORE_DIR / f"{req.sender_label.lower()}.keystore.json"
@@ -164,6 +234,7 @@ def place_market_order(req: OrderRequest):
                 liquidity_pool.spend_susd(wallet.address, "silk1vault_public_liquidity_and_market_making", req.usd_amount, f"Buy {slk_qty} SLK")
                 node.fund_test_account(wallet.address, slk_qty)
                 liquidity_pool.slk_reserve = max(10_000.0, liquidity_pool.slk_reserve - slk_qty * 0.25)
+                liquidity_pool._record_price_tick()
             else:
                 tx = SilkTransaction(
                     chain_id=node.chain_id,
@@ -181,20 +252,12 @@ def place_market_order(req: OrderRequest):
                 node.seal_block()
                 liquidity_pool.credit_susd(wallet.address, req.usd_amount, f"Sold {slk_qty} SLK for ${req.usd_amount:.2f} sUSD")
                 liquidity_pool.slk_reserve += slk_qty * 0.25
+                liquidity_pool._record_price_tick()
             return {"pair": pair, "side": side, "price_usd": rates["slk_usd"], "quantity": slk_qty, "asset": "SLK", "usd_total": req.usd_amount}
 
         return liquidity_pool.execute_user_trade(wallet.address, pair, side, req.usd_amount)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
-
-@app.post("/academy/claim")
-def claim_academy_grant(req: AcademyClaimRequest):
-    ks_path = KEYSTORE_DIR / f"{req.wallet_label.lower()}.keystore.json"
-    if not ks_path.exists():
-        raise HTTPException(status_code=404, detail="Wallet not found.")
-    doc = json.loads(ks_path.read_text(encoding="utf-8"))
-    liquidity_pool.credit_susd(doc["address"], req.grant_usd, f"Silk Academy: {req.module_title}")
-    return {"status": f"Credited +${req.grant_usd:.2f} sUSD for '{req.module_title}'!"}
 
 @app.get("/status")
 def get_node_status():

@@ -2,53 +2,86 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Silk — Pay, Wallet, Markets & Academy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Silk" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="stylesheet" href="https://googleapis.com" />
+  <title>SILK — Pay, Wallet, Markets & Academy</title>
   <style>
     :root {
-      --bg: #090d16; --surface: #121929; --surface-2: #192338; --border: #23314d;
-      --text: #f1f5f9; --muted: #94a3b8; --brand: #38bdf8; --gold: #facc15;
-      --green: #10b981; --red: #ef4444;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --navy: #0f172a;
+      --brand: #0284c7;
+      --gold: #d97706;
+      --green: #059669;
+      --red: #dc2626;
+      --card-grad: linear-gradient(135deg, #0f172a, #1e3a8a);
+    }
+    body.dark {
+      --bg: #090d16;
+      --surface: #121929;
+      --surface-2: #192338;
+      --border: #23314d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --navy: #38bdf8;
+      --brand: #38bdf8;
+      --gold: #facc15;
+      --green: #10b981;
+      --red: #ef4444;
+      --card-grad: linear-gradient(135deg, #172554, #0f172a);
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 18px 12px; }
-    .phone-frame { width: 100%; max-width: 500px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.65); }
-    .topbar { padding: 16px 20px; background: linear-gradient(135deg, #0f172a, #16223b); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-    .logo { font-size: 1.35rem; font-weight: 800; }
-    .logo span { color: var(--brand); }
-    .pill { font-size: 0.72rem; padding: 4px 10px; border-radius: 999px; background: rgba(16,185,129,0.15); color: var(--green); font-weight: 700; }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: #0d1322; border-bottom: 1px solid var(--border); }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 16px 12px; transition: background 0.2s, color 0.2s; }
+    .phone-frame { width: 100%; max-width: 500px; background: var(--surface); border: 1px solid var(--border); border-radius: 24px; overflow: hidden; box-shadow: 0 18px 45px rgba(15,23,42,0.12); }
+    .topbar { padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-family: 'Oleo Script', cursive, Georgia, serif; font-style: italic; font-size: 1.9rem; font-weight: 700; color: var(--navy); line-height: 1; }
+    .mode-btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 6px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface-2); border-bottom: 1px solid var(--border); }
     .tab-btn { padding: 12px 4px; border: none; background: transparent; color: var(--muted); font-weight: 700; font-size: 0.8rem; cursor: pointer; border-bottom: 2px solid transparent; }
-    .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); background: rgba(56,189,248,0.06); }
+    .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); background: var(--surface); }
     .view { display: none; padding: 18px; }
     .view.active { display: block; }
-    .balance-card { background: linear-gradient(135deg, #172554, #0f172a); border: 1px solid #2563eb55; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
-    .bal-sub { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .bal-main { font-size: 1.95rem; font-weight: 800; margin: 4px 0 10px; }
-    .asset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.82rem; }
+    .balance-card { background: var(--card-grad); color: #f8fafc; border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+    .bal-sub { font-size: 0.74rem; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.5px; }
+    .bal-main { font-size: 2rem; font-weight: 800; margin: 4px 0 12px; color: #ffffff; }
+    .asset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.15); font-size: 0.82rem; color: #e2e8f0; }
     .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-    .card h3 { margin: 0 0 10px; font-size: 0.94rem; color: var(--brand); }
-    label { display: block; font-size: 0.76rem; color: var(--muted); margin: 8px 0 4px; }
-    input, select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b111e; color: var(--text); font-size: 0.88rem; }
-    .btn { width: 100%; padding: 11px; border: none; border-radius: 9px; font-weight: 700; font-size: 0.9rem; cursor: pointer; margin-top: 12px; background: var(--brand); color: #04121f; }
-    .btn-gold { background: var(--gold); color: #1c1500; }
-    .btn-green { background: var(--green); color: #031c12; }
-    .btn-red { background: var(--red); color: #fff; }
-    .row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+    .card h3 { margin: 0 0 10px; font-size: 0.94rem; color: var(--text); }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
+    input, select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.88rem; }
+    .btn { width: 100%; padding: 11px; border: none; border-radius: 9px; font-weight: 700; font-size: 0.9rem; cursor: pointer; margin-top: 12px; background: #0f172a; color: #ffffff; }
+    body.dark .btn { background: #38bdf8; color: #04121f; }
+    .btn-green { background: #059669 !important; color: #ffffff !important; }
+    .btn-red { background: #dc2626 !important; color: #ffffff !important; }
+    .btn-outline { background: transparent !important; border: 1px solid var(--border) !important; color: var(--text) !important; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
     .row:last-child { border-bottom: none; }
-    #msg { margin: 12px 18px 0; padding: 10px 12px; border-radius: 10px; font-size: 0.82rem; display: none; background: #0f172a; border-left: 4px solid var(--green); }
+    #msg { margin: 12px 18px 0; padding: 10px 12px; border-radius: 10px; font-size: 0.82rem; display: none; background: var(--surface-2); border-left: 4px solid var(--green); }
+    .qr-box { text-align: center; padding: 14px; background: #ffffff; border-radius: 12px; border: 1px solid #cbd5e1; margin-top: 10px; display: none; color: #0f172a; }
   </style>
 </head>
 <body>
 <div class="phone-frame">
   <div class="topbar">
     <div>
-      <div class="logo"><span>SILK</span> App</div>
-      <div style="font-size:0.72rem; color:var(--muted);">Pay • Wallet • Trade • Academy</div>
+      <div class="logo">SILK</div>
+      <div style="font-size:0.71rem; color:var(--muted);">Pay • Wallet • Trade • Academy</div>
     </div>
-    <div style="text-align:right;">
-      <span class="pill">AI Sentinel Active</span>
-      <div style="margin-top:4px;"><a href="/" style="color:var(--muted); font-size:0.72rem; text-decoration:none;">Node Explorer ↗</a></div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button id="install-btn" class="mode-btn" style="display:none;" onclick="installPWA()">Install App</button>
+      <button class="mode-btn" id="theme-btn" onclick="toggleTheme()">Dark Mode</button>
+      <a href="/" class="mode-btn" style="text-decoration:none;">Node ↗</a>
     </div>
   </div>
 
@@ -71,15 +104,24 @@
       <div class="bal-sub">Total Portfolio Value</div>
       <div class="bal-main" id="total-usd">$0.00</div>
       <div class="asset-grid">
-        <div><span style="color:var(--muted);">sUSD Cash:</span> <strong style="color:var(--green);" id="b-susd">$0.00</strong></div>
-        <div><span style="color:var(--muted);">SLK Coin:</span> <strong style="color:var(--brand);" id="b-slk">0 SLK</strong></div>
-        <div><span style="color:var(--muted);">Gold (XAU):</span> <strong style="color:var(--gold);" id="b-xau">0 oz</strong></div>
-        <div><span style="color:var(--muted);">Crypto (BTC/ETH):</span> <strong id="b-crypto">$0.00</strong></div>
+        <div><span style="color:#94a3b8;">sUSD Cash:</span> <strong style="color:#34d399;" id="b-susd">$0.00</strong></div>
+        <div><span style="color:#94a3b8;">SLK Coin:</span> <strong style="color:#38bdf8;" id="b-slk">0 SLK</strong></div>
+        <div><span style="color:#94a3b8;">Gold (XAU):</span> <strong style="color:#facc15;" id="b-xau">0 oz</strong></div>
+        <div><span style="color:#94a3b8;">Crypto (BTC/ETH):</span> <strong id="b-crypto">$0.00</strong></div>
       </div>
     </div>
 
     <div class="card">
-      <h3>Silk Pay — Instant QR / Peer Settlement</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3 style="margin:0;">Silk Pay — Instant QR &amp; Peer Send</h3>
+        <button class="mode-btn" onclick="toggleReceiveQR()">Show My QR</button>
+      </div>
+      <div id="qr-panel" class="qr-box">
+        <div style="font-weight:700; font-size:0.85rem; margin-bottom:6px;" id="qr-title">Scan to Pay</div>
+        <img id="qr-img" width="160" height="160" alt="Silk Payment QR" />
+        <div style="font-family:monospace; font-size:0.7rem; margin-top:6px; word-break:break-all;" id="qr-addr"></div>
+      </div>
+
       <label>Recipient (Merchant or Friend)</label>
       <select id="pay-recipient"></select>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -104,7 +146,15 @@
   </div>
   <div id="tab-markets" class="view">
     <div class="card">
-      <h3>Live Silk, Gold (XAU) &amp; Crypto Markets</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3 style="margin:0;">SLK / USD Live Spot Chart</h3>
+        <strong style="color:var(--green);" id="chart-spot">$0.5000</strong>
+      </div>
+      <svg id="price-chart" viewBox="0 0 360 95" style="width:100%; height:95px; background:var(--surface); border-radius:8px; border:1px solid var(--border);"></svg>
+    </div>
+
+    <div class="card">
+      <h3>Silk, Gold (XAU) &amp; Crypto Markets</h3>
       <div class="row"><div><strong>SLK / USD</strong><div style="font-size:0.74rem;color:var(--muted);">Silk Native Coin</div></div><strong style="color:var(--green);" id="p-slk-usd">$0.5000</strong></div>
       <div class="row"><div><strong style="color:var(--gold);">SLK / XAU</strong><div style="font-size:0.74rem;color:var(--muted);">Physical Gold (1 oz)</div></div><strong style="color:var(--gold);" id="p-slk-xau">5,300 SLK</strong></div>
       <div class="row"><div><strong>BTC / sUSD</strong><div style="font-size:0.74rem;color:var(--muted);">Bitcoin</div></div><strong id="p-btc">$96,500</strong></div>
@@ -131,22 +181,11 @@
 
   <div id="tab-academy" class="view">
     <div class="card">
-      <h3>Silk Academy — Financial Literacy Curriculum</h3>
-      <p style="font-size:0.82rem; color:var(--muted); line-height:1.45;">
-        Aligned with state high school personal finance standards. Complete modules to unlock semester-vested <strong>sUSD</strong> grants directly into your Silk Pay wallet.
+      <h3>Silk Academy — Financial Literacy Lab</h3>
+      <p style="font-size:0.81rem; color:var(--muted); line-height:1.45; margin-top:0;">
+        Aligned with state high school personal finance standards. Pass each assessment to unlock semester-vested <strong>sUSD</strong> graduation grants.
       </p>
-      <div class="row">
-        <div><strong>1. Budgeting &amp; Stable Money (sUSD)</strong><div style="font-size:0.74rem;color:var(--green);">+$25.00 sUSD Graduation Grant</div></div>
-        <button class="btn btn-gold" style="margin-top:0;padding:6px 10px;width:auto;" onclick="claimGrant('Budgeting & Stable Money', 25)">Claim</button>
-      </div>
-      <div class="row">
-        <div><strong>2. Inflation, Gold (XAU) &amp; Investing</strong><div style="font-size:0.74rem;color:var(--brand);">+$25.00 sUSD Fall Milestone</div></div>
-        <button class="btn btn-gold" style="margin-top:0;padding:6px 10px;width:auto;" onclick="claimGrant('Inflation & Gold Allocation', 25)">Claim</button>
-      </div>
-      <div class="row">
-        <div><strong>3. AI Security &amp; Post-Quantum Safety</strong><div style="font-size:0.74rem;color:var(--brand);">+$50.00 sUSD Spring Milestone</div></div>
-        <button class="btn btn-gold" style="margin-top:0;padding:6px 10px;width:auto;" onclick="claimGrant('AI & Post-Quantum Safety', 50)">Claim</button>
-      </div>
+      <div id="quiz-container"></div>
     </div>
   </div>
 
@@ -170,6 +209,35 @@
 <script>
   let walletsCache = [];
   let marketCache = {};
+  let deferredInstallPrompt = null;
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    document.getElementById("install-btn").style.display = "inline-block";
+  });
+
+  async function installPWA() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    document.getElementById("install-btn").style.display = "none";
+  }
+
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle("dark");
+    document.getElementById("theme-btn").textContent = isDark ? "Light Mode" : "Dark Mode";
+    localStorage.setItem("silk-theme", isDark ? "dark" : "light");
+  }
+  if (localStorage.getItem("silk-theme") === "dark") {
+    document.body.classList.add("dark");
+    document.getElementById("theme-btn").textContent = "Light Mode";
+  }
 
   function switchTab(name, btn) {
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -186,12 +254,81 @@
     setTimeout(() => { el.style.display = "none"; }, 4500);
   }
 
+  function renderChart(points) {
+    const svg = document.getElementById("price-chart");
+    if (!points || points.length < 2) return;
+    const min = Math.min(...points) * 0.98;
+    const max = Math.max(...points) * 1.02;
+    const span = (max - min) || 0.01;
+    const coords = points.map((v, i) => {
+      const x = 12 + (i / (points.length - 1)) * 336;
+      const y = 82 - ((v - min) / span) * 68;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+    svg.innerHTML = `<polyline fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />`;
+  }
+
+  function toggleReceiveQR() {
+    const panel = document.getElementById("qr-panel");
+    if (panel.style.display === "block") {
+      panel.style.display = "none";
+      return;
+    }
+    const label = document.getElementById("active-wallet").value;
+    const w = walletsCache.find(x => x.label === label);
+    if (!w) return;
+    const payload = encodeURIComponent(`silk:${w.address}?currency=sUSD`);
+    document.getElementById("qr-title").textContent = `Pay ${w.label} (sUSD / SLK)`;
+    document.getElementById("qr-img").src = `https://qrserver.com{payload}`;
+    document.getElementById("qr-addr").textContent = w.address;
+    panel.style.display = "block";
+  }
+
+  async function loadQuizzes() {
+    const qMap = await (await fetch("/academy/quizzes")).json();
+    const box = document.getElementById("quiz-container");
+    box.innerHTML = "";
+    Object.entries(qMap).forEach(([modId, q]) => {
+      const optsHtml = q.options.map((opt, idx) =>
+        `<label style="display:flex;gap:8px;align-items:center;color:var(--text);font-weight:400;cursor:pointer;">
+          <input type="radio" name="q-${modId}" value="${idx}" style="width:auto;" /> <span>${opt}</span>
+        </label>`
+      ).join("");
+      box.innerHTML += `
+        <div style="padding:12px 0; border-top:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${q.title}</strong>
+            <span style="color:var(--green);font-weight:700;font-size:0.8rem;">+$${q.grant_usd} sUSD</span>
+          </div>
+          <p style="font-size:0.82rem;color:var(--muted);margin:6px 0 8px;">${q.question}</p>
+          ${optsHtml}
+          <button class="btn" style="padding:8px;font-size:0.82rem;margin-top:8px;" onclick="submitQuiz('${modId}')">Submit &amp; Unlock Grant</button>
+        </div>`;
+    });
+  }
+
+  async function submitQuiz(modId) {
+    const selected = document.querySelector(`input[name="q-${modId}"]:checked`);
+    if (!selected) return notify("Please select an answer first.", true);
+    const label = document.getElementById("active-wallet").value;
+    const res = await fetch("/academy/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ wallet_label: label, module_id: modId, answer_index: parseInt(selected.value) })
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail, true);
+    notify(data.status);
+    loadApp();
+  }
   async function loadApp() {
     marketCache = await (await fetch("/market")).json();
     document.getElementById("p-slk-usd").textContent = `$${marketCache.slk_usd.toFixed(4)}`;
+    document.getElementById("chart-spot").textContent = `$${marketCache.slk_usd.toFixed(4)}`;
     document.getElementById("p-slk-xau").textContent = `${marketCache.slk_per_xau.toLocaleString()} SLK`;
     document.getElementById("p-btc").textContent = `$${marketCache.crypto_pairs["BTC/sUSD"].toLocaleString()}`;
     document.getElementById("p-eth").textContent = `$${marketCache.crypto_pairs["ETH/sUSD"].toLocaleString()}`;
+    renderChart(marketCache.price_history);
 
     const wData = await (await fetch("/wallets")).json();
     walletsCache = wData.wallets;
@@ -233,7 +370,7 @@
     const act = await (await fetch(`/activity/${w.address}`)).json();
     const list = document.getElementById("activity-list");
     list.innerHTML = act.records.length === 0
-      ? "No activity yet. Send a payment, place a trade, or claim an Academy grant!"
+      ? "No activity yet. Send a payment, place a trade, or pass an Academy quiz!"
       : act.records.slice(0, 5).map(r => `<div class="row"><span>${r.summary}</span><strong>$${Number(r.usd_value).toFixed(2)}</strong></div>`).join("");
   }
 
@@ -292,19 +429,6 @@
     loadApp();
   }
 
-  async function claimGrant(title, usd) {
-    const label = document.getElementById("active-wallet").value;
-    const res = await fetch("/academy/claim", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ wallet_label: label, module_title: title, grant_usd: usd })
-    });
-    const data = await res.json();
-    if (!res.ok) return notify(data.detail, true);
-    notify(data.status);
-    loadApp();
-  }
-
   async function createAccount() {
     const label = document.getElementById("new-label").value;
     const res = await fetch("/wallets/create", {
@@ -325,7 +449,9 @@
     updateWalletView();
   }
 
+  loadQuizzes();
   loadApp();
 </script>
 </body>
 </html>
+

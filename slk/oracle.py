@@ -1,6 +1,6 @@
 import sqlite3
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, List
 
 @dataclass
 class SilkLiquidityEngine:
@@ -13,6 +13,9 @@ class SilkLiquidityEngine:
     gbp_usd_rate: float = 1.27
     swap_fee_rate: float = 0.003
     fees_collected_usd: float = 0.0
+    price_history: List[float] = field(
+        default_factory=lambda: [0.46, 0.475, 0.47, 0.488, 0.492, 0.50]
+    )
 
     crypto_prices_usd: Dict[str, float] = field(
         default_factory=lambda: {
@@ -40,9 +43,20 @@ class SilkLiquidityEngine:
                     summary TEXT NOT NULL,
                     usd_value REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS completed_quizzes (
+                    address TEXT NOT NULL,
+                    module_id TEXT NOT NULL,
+                    PRIMARY KEY (address, module_id)
+                );
                 """
             )
 
+    def _record_price_tick(self):
+        xau_per_slk = self.xau_reserve_oz / self.slk_reserve
+        slk_usd = round(xau_per_slk * self.xau_usd_price, 4)
+        self.price_history.append(slk_usd)
+        if len(self.price_history) > 24:
+            self.price_history.pop(0)
     def ensure_user_portfolio(self, address: str, default_susd: float = 250.0):
         cur = self.conn.cursor()
         cur.execute("SELECT COUNT(*) AS cnt FROM user_assets WHERE address = ?;", (address,))
@@ -53,6 +67,7 @@ class SilkLiquidityEngine:
                         "INSERT INTO user_assets (address, symbol, balance) VALUES (?, ?, ?);",
                         (address, sym, bal),
                     )
+
     def get_portfolio(self, address: str, slk_balance: float) -> dict:
         self.ensure_user_portfolio(address)
         cur = self.conn.cursor()
@@ -104,14 +119,8 @@ class SilkLiquidityEngine:
         if bal < amount_usd:
             raise ValueError(f"Insufficient sUSD balance (${bal:.2f} < ${amount_usd:.2f}).")
         with self.conn:
-            self.conn.execute(
-                "UPDATE user_assets SET balance = balance - ? WHERE address = ? AND symbol = 'sUSD';",
-                (amount_usd, sender_addr),
-            )
-            self.conn.execute(
-                "UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = 'sUSD';",
-                (amount_usd, recipient_addr),
-            )
+            self.conn.execute("UPDATE user_assets SET balance = balance - ? WHERE address = ? AND symbol = 'sUSD';", (amount_usd, sender_addr))
+            self.conn.execute("UPDATE user_assets SET balance = balance + ? WHERE address = ? AND symbol = 'sUSD';", (amount_usd, recipient_addr))
             self.conn.execute(
                 "INSERT INTO app_activity (timestamp, address, category, summary, usd_value) VALUES (datetime('now'), ?, 'SILK_PAY', ?, ?);",
                 (sender_addr, f"Sent ${amount_usd:.2f} sUSD ({note})", amount_usd),
@@ -135,6 +144,7 @@ class SilkLiquidityEngine:
             "xau_reserve_oz": round(self.xau_reserve_oz, 4),
             "pool_tvl_usd": round(tvl_usd, 2),
             "fees_collected_usd": round(self.fees_collected_usd, 2),
+            "price_history": self.price_history,
             "crypto_pairs": {
                 "BTC/sUSD": self.crypto_prices_usd["BTC"],
                 "ETH/sUSD": self.crypto_prices_usd["ETH"],
@@ -156,6 +166,7 @@ class SilkLiquidityEngine:
         self.xau_reserve_oz = new_xau
         self.slk_reserve = new_slk
         self.fees_collected_usd += fee_oz * self.xau_usd_price
+        self._record_price_tick()
 
         return {
             "side": "BUY_SLK_WITH_GOLD",
@@ -180,6 +191,7 @@ class SilkLiquidityEngine:
         self.slk_reserve = new_slk
         self.xau_reserve_oz = new_xau
         self.fees_collected_usd += fee_slk * slk_usd_before
+        self._record_price_tick()
 
         return {
             "side": "SELL_SLK_FOR_GOLD",
