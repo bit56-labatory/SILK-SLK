@@ -20,6 +20,23 @@ with open(GENESIS_PATH, "r", encoding="utf-8") as f:
 node = SilkLedgerNode(GENESIS_CFG)
 liquidity_pool = SilkLiquidityEngine()
 
+def _seed_demo_wallets():
+    """Provisions pre-funded encrypted demo wallets if none exist (ideal for cloud demos)."""
+    KEYSTORE_DIR.mkdir(parents=True, exist_ok=True)
+    demo_accounts = [
+        ("GlobalBank_NY_Tier2", 2, "strong-pass-2026!", 25_000.0),
+        ("Merchant_ACC_Tier1", 1, "strong-pass-2026!", 1_500.0),
+    ]
+    for label, tier, passphrase, grant_slk in demo_accounts:
+        ks_path = KEYSTORE_DIR / f"{label.lower()}.keystore.json"
+        if not ks_path.exists():
+            wallet = HybridPQCWallet(label, kyc_tier=tier)
+            wallet.save_keystore(KEYSTORE_DIR, passphrase)
+            if node.balances.get(wallet.address, 0) == 0:
+                node.fund_test_account(wallet.address, grant_slk)
+
+_seed_demo_wallets()
+
 app = FastAPI(
     title="Silk (SLK) Sovereign Layer-1 Node API",
     description="Post-Quantum, Compliance-Aware, AI-Defended Settlement Network RPC/REST Interface",
