@@ -101,6 +101,26 @@ def execute_pool_swap(req: SwapRequest):
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
 
+class OrderRequest(BaseModel):
+    pair: str = Field(..., example="SLK/USD")
+    side: str = Field(..., example="BUY")
+    usd_amount: float = Field(..., gt=0.0, example=100.0)
+
+@app.get("/app", response_class=HTMLResponse)
+def serve_silk_consumer_app():
+    app_path = BASE_DIR / "app.html"
+    if not app_path.exists():
+        return "<h1>Silk App</h1><p>Create slk/app.html</p>"
+    return app_path.read_text(encoding="utf-8")
+
+@app.post("/market/order")
+def place_market_order(req: OrderRequest):
+    try:
+        return liquidity_pool.execute_market_order(req.pair, req.side.upper(), req.usd_amount)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
 @app.get("/status")
 def get_node_status():
     latest = node.chain[-1]

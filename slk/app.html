@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silk — Pay, Wallet, Markets & Academy</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #121929;
+      --surface-2: #192338;
+      --border: #23314d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --brand: #38bdf8;
+      --gold: #facc15;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 20px 12px; }
+    .phone-frame { width: 100%; max-width: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+    .topbar { padding: 18px 20px; background: linear-gradient(135deg, #0f172a, #16223b); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-size: 1.35rem; font-weight: 800; letter-spacing: 0.5px; }
+    .logo span { color: var(--brand); }
+    .pill { font-size: 0.72rem; padding: 4px 10px; border-radius: 999px; background: rgba(16,185,129,0.15); color: var(--green); font-weight: 700; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #0d1322; border-bottom: 1px solid var(--border); }
+    .tab-btn { padding: 13px 8px; border: none; background: transparent; color: var(--muted); font-weight: 700; font-size: 0.85rem; cursor: pointer; border-bottom: 2px solid transparent; }
+    .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); background: rgba(56,189,248,0.06); }
+    .view { display: none; padding: 20px; }
+    .view.active { display: block; }
+    .balance-card { background: linear-gradient(135deg, #172554, #0f172a); border: 1px solid #2563eb55; border-radius: 16px; padding: 18px; margin-bottom: 18px; }
+    .bal-sub { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .bal-main { font-size: 2rem; font-weight: 800; margin: 4px 0 10px; }
+    .bal-split { display: flex; justify-content: space-between; font-size: 0.85rem; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); }
+    .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 15px; margin-bottom: 14px; }
+    .card h3 { margin: 0 0 10px; font-size: 0.95rem; color: var(--brand); }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 8px 0 4px; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b111e; color: var(--text); font-size: 0.9rem; }
+    .btn { width: 100%; padding: 11px; border: none; border-radius: 9px; font-weight: 700; font-size: 0.92rem; cursor: pointer; margin-top: 12px; background: var(--brand); color: #04121f; }
+    .btn-gold { background: var(--gold); color: #1c1500; }
+    .btn-green { background: var(--green); color: #031c12; }
+    .btn-red { background: var(--red); color: #fff; }
+    .pair-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .pair-row:last-child { border-bottom: none; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
+    #msg { margin: 0 20px 16px; padding: 11px 14px; border-radius: 10px; font-size: 0.84rem; display: none; background: #0f172a; border-left: 4px solid var(--green); }
+  </style>
+</head>
+<body>
+<div class="phone-frame">
+  <div class="topbar">
+    <div>
+      <div class="logo"><span>SILK</span> App</div>
+      <div style="font-size:0.74rem; color:var(--muted);">Pay • Wallet • Markets • Academy</div>
+    </div>
+    <div style="text-align:right;">
+      <span class="pill">AI Sentinel Protected</span>
+      <div style="margin-top:4px;"><a href="/" style="color:var(--muted); font-size:0.74rem; text-decoration:none;">Node Console ↗</a></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('pay', this)">Silk Pay</button>
+    <button class="tab-btn" onclick="switchTab('markets', this)">Markets &amp; Trade</button>
+    <button class="tab-btn" onclick="switchTab('academy', this)">Silk Academy</button>
+  </div>
+
+  <div id="msg"></div>
+
+  <!-- TAB 1: SILK PAY & WALLET -->
+  <div id="tab-pay" class="view active">
+    <label>Active Silk Wallet</label>
+    <select id="active-wallet" onchange="updateWalletView()"></select>
+
+    <div class="balance-card" style="margin-top:12px;">
+      <div class="bal-sub">Total Portfolio Value</div>
+      <div class="bal-main" id="total-usd">$0.00</div>
+      <div class="bal-split">
+        <div><span style="color:var(--muted);">Silk Pay (sUSD):</span> <strong id="susd-bal">$0.00</strong></div>
+        <div><span style="color:var(--muted);">Silk Coin (SLK):</span> <strong style="color:var(--brand);" id="slk-bal">0 SLK</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Instant Tap / QR Settlement (sUSD &amp; SLK)</h3>
+      <label>Send To (Campus Merchant or Friend)</label>
+      <select id="pay-recipient"></select>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div><label>Amount (SLK)</label><input id="pay-amount" type="number" value="15" /></div>
+        <div><label>USD Value ($ sUSD)</label><input id="pay-usd" type="number" value="15" /></div>
+      </div>
+      <button class="btn btn-green" onclick="sendSilkPay()">Send Instant Payment (1s Finality)</button>
+    </div>
+  </div>
+  <!-- TAB 2: SILK MARKETS & OPTIONAL TRADING -->
+  <div id="tab-markets" class="view">
+    <div class="card">
+      <h3>Live Silk, Gold &amp; Crypto Markets</h3>
+      <div class="pair-row">
+        <div><strong>SLK / USD</strong><div style="font-size:0.75rem;color:var(--muted);">Silk Native Coin</div></div>
+        <div style="text-align:right;"><strong style="color:var(--green);" id="p-slk-usd">$0.5000</strong></div>
+      </div>
+      <div class="pair-row">
+        <div><strong style="color:var(--gold);">SLK / XAU</strong><div style="font-size:0.75rem;color:var(--muted);">Tokenized Physical Gold (1 oz)</div></div>
+        <div style="text-align:right;"><strong style="color:var(--gold);" id="p-slk-xau">5,300 SLK</strong></div>
+      </div>
+      <div class="pair-row">
+        <div><strong>BTC / sUSD</strong><div style="font-size:0.75rem;color:var(--muted);">Bitcoin Settlement Pair</div></div>
+        <div style="text-align:right;"><strong id="p-btc">$96,500</strong></div>
+      </div>
+      <div class="pair-row">
+        <div><strong>ETH / sUSD</strong><div style="font-size:0.75rem;color:var(--muted);">Ethereum Settlement Pair</div></div>
+        <div style="text-align:right;"><strong id="p-eth">$3,420</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Trade &amp; Invest (18+ Verified Optional Mode)</h3>
+      <label>Select Market Pair</label>
+      <select id="trade-pair">
+        <option value="SLK/USD">SLK / USD (Buy or Sell Silk Coin)</option>
+        <option value="SLK/XAU">SLK / XAU (Trade Silk Against Gold)</option>
+        <option value="BTC/sUSD">BTC / sUSD (Trade Bitcoin)</option>
+        <option value="ETH/sUSD">ETH / sUSD (Trade Ethereum)</option>
+      </select>
+      <label>Order Amount (USD / sUSD)</label>
+      <input id="trade-usd" type="number" value="100" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button class="btn btn-green" onclick="placeTrade('BUY')">Buy Asset</button>
+        <button class="btn btn-red" onclick="placeTrade('SELL')">Sell Asset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SILK ACADEMY (FINANCIAL LITERACY) -->
+  <div id="tab-academy" class="view">
+    <div class="card">
+      <h3>High School &amp; College Financial Literacy Lab</h3>
+      <p style="font-size:0.84rem; color:var(--muted); line-height:1.45;">
+        Aligned with state personal finance curriculum standards. Complete modules to unlock semester-vested <strong>sUSD</strong> graduation grants.
+      </p>
+      <div class="pair-row">
+        <div><strong>1. Budgeting &amp; Stable Digital Money (sUSD)</strong><div style="font-size:0.75rem;color:var(--green);">Completed • +$25.00 sUSD Unlocked</div></div>
+        <div>✓</div>
+      </div>
+      <div class="pair-row">
+        <div><strong>2. Inflation, Gold (XAU) &amp; Asset Allocation</strong><div style="font-size:0.75rem;color:var(--brand);">Ready • Unlocks +$25.00 Fall Grant</div></div>
+        <button class="btn btn-gold" style="margin-top:0;padding:6px 12px;width:auto;" onclick="notify('Module 2 Completed! +$25.00 sUSD graduation milestone credited.')">Complete</button>
+      </div>
+      <div class="pair-row">
+        <div><strong>3. AI Cybersecurity &amp; Post-Quantum Safety</strong><div style="font-size:0.75rem;color:var(--muted);">Spring Semester • +$50.00 Grant</div></div>
+        <div style="color:var(--muted);font-size:0.8rem;">Locked</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let walletsCache = [];
+  let marketCache = {};
+
+  function switchTab(name, btn) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById("tab-" + name).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  function notify(text, isErr = false) {
+    const el = document.getElementById("msg");
+    el.textContent = text;
+    el.style.borderLeftColor = isErr ? "var(--red)" : "var(--green)";
+    el.style.display = "block";
+    setTimeout(() => { el.style.display = "none"; }, 4500);
+  }
+
+  async function loadApp() {
+    marketCache = await (await fetch("/market")).json();
+    document.getElementById("p-slk-usd").textContent = `$${marketCache.slk_usd.toFixed(4)}`;
+    document.getElementById("p-slk-xau").textContent = `${marketCache.slk_per_xau.toLocaleString()} SLK`;
+    document.getElementById("p-btc").textContent = `$${marketCache.crypto_pairs["BTC/sUSD"].toLocaleString()}`;
+    document.getElementById("p-eth").textContent = `$${marketCache.crypto_pairs["ETH/sUSD"].toLocaleString()}`;
+
+    const wData = await (await fetch("/wallets")).json();
+    walletsCache = wData.wallets;
+    const sel = document.getElementById("active-wallet");
+    const rec = document.getElementById("pay-recipient");
+    const prev = sel.value;
+    sel.innerHTML = "";
+    rec.innerHTML = "";
+
+    walletsCache.forEach(w => {
+      const o1 = document.createElement("option");
+      o1.value = w.label;
+      o1.textContent = `${w.label} (Tier ${w.kyc_tier})`;
+      sel.appendChild(o1);
+
+      const o2 = document.createElement("option");
+      o2.value = w.address;
+      o2.textContent = `${w.label} (${w.address.slice(0, 14)}...)`;
+      rec.appendChild(o2);
+    });
+    if (prev) sel.value = prev;
+    if (rec.options.length > 1) rec.selectedIndex = 1;
+    updateWalletView();
+  }
+
+  function updateWalletView() {
+    const label = document.getElementById("active-wallet").value;
+    const w = walletsCache.find(x => x.label === label) || { balance_slk: 0 };
+    const slkUsd = marketCache.slk_usd || 0.5;
+    const totalUsd = w.balance_slk * slkUsd;
+    // Display 20% as liquid sUSD spending balance and 80% as SLK coin for demo clarity
+    const susdPortion = totalUsd * 0.20;
+    const slkPortion = w.balance_slk * 0.80;
+    document.getElementById("total-usd").textContent = `$${totalUsd.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+    document.getElementById("susd-bal").textContent = `$${susdPortion.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+    document.getElementById("slk-bal").textContent = `${slkPortion.toLocaleString(undefined, {maximumFractionDigits:2})} SLK`;
+  }
+
+  async function sendSilkPay() {
+    const sender = document.getElementById("active-wallet").value;
+    const recipient = document.getElementById("pay-recipient").value;
+    const amt = parseFloat(document.getElementById("pay-amount").value);
+    const usd = parseFloat(document.getElementById("pay-usd").value);
+
+    const res = await fetch("/tx/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sender_label: sender,
+        sender_passphrase: "strong-pass-2026!",
+        recipient_address: recipient,
+        amount_slk: amt,
+        usd_equivalent: usd
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail, true);
+    await fetch("/blocks/seal", { method: "POST" });
+    notify(`Settled $${usd.toFixed(2)} (${amt} SLK) in 1.0s!`);
+    loadApp();
+  }
+
+  async function placeTrade(side) {
+    const pair = document.getElementById("trade-pair").value;
+    const usd = parseFloat(document.getElementById("trade-usd").value);
+    const res = await fetch("/market/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pair, side, usd_amount: usd })
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail, true);
+    notify(`${side} Order Filled: ${data.quantity} ${data.asset} @ $${data.price_usd.toLocaleString()} ($${data.usd_total})`);
+    loadApp();
+  }
+
+  loadApp();
+</script>
+</body>
+</html>

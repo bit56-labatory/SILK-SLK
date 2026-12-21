@@ -1,16 +1,25 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Dict
 
 @dataclass
 class SilkLiquidityEngine:
-    """Simulated SLK/XAU (Gold) AMM Liquidity Pool & FX Oracle."""
+    """Unified SLK/XAU (Gold), SLK/USD, sUSD & Multi-Crypto Market Engine."""
 
-    # Seeded at $0.50/SLK vs $2,650.00/oz Gold (XAU) -> $500k SLK + $500k XAU
     slk_reserve: float = 1_000_000.0
     xau_reserve_oz: float = 188.679245
     xau_usd_price: float = 2_650.00
     gbp_usd_rate: float = 1.27
-    swap_fee_rate: float = 0.003  # 0.30% LP swap fee
+    swap_fee_rate: float = 0.003
     fees_collected_usd: float = 0.0
+
+    # Reference spot prices for multi-crypto trading pairs against sUSD
+    crypto_prices_usd: Dict[str, float] = field(
+        default_factory=lambda: {
+            "BTC": 96_500.00,
+            "ETH": 3_420.00,
+            "SOL": 215.00,
+        }
+    )
 
     def get_market_rates(self) -> dict:
         slk_per_xau = self.slk_reserve / self.xau_reserve_oz
@@ -21,6 +30,7 @@ class SilkLiquidityEngine:
 
         return {
             "pair": "SLK/XAU",
+            "susd_peg": 1.00,
             "slk_usd": round(slk_usd, 4),
             "slk_gbp": round(slk_gbp, 4),
             "xau_usd": round(self.xau_usd_price, 2),
@@ -30,6 +40,11 @@ class SilkLiquidityEngine:
             "xau_reserve_oz": round(self.xau_reserve_oz, 4),
             "pool_tvl_usd": round(tvl_usd, 2),
             "fees_collected_usd": round(self.fees_collected_usd, 2),
+            "crypto_pairs": {
+                "BTC/sUSD": self.crypto_prices_usd["BTC"],
+                "ETH/sUSD": self.crypto_prices_usd["ETH"],
+                "SOL/sUSD": self.crypto_prices_usd["SOL"],
+            },
         }
 
     def swap_xau_for_slk(self, xau_oz_in: float) -> dict:
@@ -78,3 +93,38 @@ class SilkLiquidityEngine:
             "usd_value": round(xau_out * self.xau_usd_price, 2),
             "rates": self.get_market_rates(),
         }
+
+    def execute_market_order(self, pair: str, side: str, usd_amount: float) -> dict:
+        if usd_amount <= 0:
+            raise ValueError("Order amount must be greater than $0.")
+        rates = self.get_market_rates()
+        fee_usd = round(usd_amount * 0.002, 4)
+        self.fees_collected_usd += fee_usd
+
+        if pair == "SLK/USD":
+            price = rates["slk_usd"]
+            qty = round((usd_amount - fee_usd) / price, 4)
+            # Nudge pool slightly to simulate real order-book/AMM price impact
+            if side == "BUY":
+                self.slk_reserve = max(10_000.0, self.slk_reserve - qty * 0.25)
+            else:
+                self.slk_reserve += qty * 0.25
+            return {"pair": pair, "side": side, "price_usd": price, "quantity": qty, "asset": "SLK", "usd_total": usd_amount, "fee_usd": fee_usd, "rates": self.get_market_rates()}
+
+        if pair == "SLK/XAU":
+            if side == "BUY":
+                oz_in = usd_amount / self.xau_usd_price
+                res = self.swap_xau_for_slk(oz_in)
+                return {"pair": pair, "side": side, "price_usd": rates["slk_usd"], "quantity": res["slk_out"], "asset": "SLK (via XAU)", "usd_total": usd_amount, "fee_usd": fee_usd, "rates": res["rates"]}
+            else:
+                slk_in = usd_amount / rates["slk_usd"]
+                res = self.swap_slk_for_xau(slk_in)
+                return {"pair": pair, "side": side, "price_usd": self.xau_usd_price, "quantity": res["xau_out_oz"], "asset": "oz XAU", "usd_total": usd_amount, "fee_usd": fee_usd, "rates": res["rates"]}
+
+        base_symbol = pair.split("/")[0]
+        if base_symbol in self.crypto_prices_usd:
+            price = self.crypto_prices_usd[base_symbol]
+            qty = round((usd_amount - fee_usd) / price, 6)
+            return {"pair": pair, "side": side, "price_usd": price, "quantity": qty, "asset": base_symbol, "usd_total": usd_amount, "fee_usd": fee_usd, "rates": self.get_market_rates()}
+
+        raise ValueError(f"Unsupported trading pair: {pair}")
