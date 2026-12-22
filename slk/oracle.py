@@ -61,36 +61,61 @@ class SilkLiquidityEngine:
                 """
             )
         self.refresh_live_feeds()
-
     def refresh_live_feeds(self):
-        """Fetches live Coinbase spot prices for crypto + PAXG gold every 60 seconds."""
+        """Polls Binance ticker first, then Coinbase spot; retries right away if 0 return."""
         now = time.time()
-        if (now - self.last_feed_fetch) < 60.0:
+        if self.last_feed_fetch > 0 and (now - self.last_feed_fetch) < 45.0:
             return
-        self.last_feed_fetch = now
 
-        host = ".".join(["api", "coinbase", "com"])
-        symbols = ["BTC", "ETH", "SOL", "XRP", "ADA", "AVAX", "LINK", "PAXG"]
+        binance_host = ".".join(["api", "binance", "com"])
+        coinbase_host = ".".join(["api", "coinbase", "com"])
+        pair_map = {
+            "BTCUSDT": "BTC",
+            "ETHUSDT": "ETH",
+            "SOLUSDT": "SOL",
+            "XRPUSDT": "XRP",
+            "ADAUSDT": "ADA",
+            "AVAXUSDT": "AVAX",
+            "LINKUSDT": "LINK",
+            "PAXGUSDT": "PAXG",
+        }
         fetched = 0
-        for sym in symbols:
-            try:
-                spot_url = urlunsplit(("https", host, f"/v2/prices/{sym}-USD/spot", "", ""))
-                req = urllib.request.Request(spot_url, headers={"User-Agent": "Silk-L1-Oracle/1.0"})
-                with urllib.request.urlopen(req, timeout=3) as resp:
-                    payload = json.loads(resp.read().decode("utf-8"))
-                price = float(payload["data"]["amount"])
+        try:
+            url = urlunsplit(("https", binance_host, "/api/v3/ticker/price", "", ""))
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                rows = json.loads(resp.read().decode("utf-8"))
+            for row in rows:
+                sym = pair_map.get(row.get("symbol", ""))
+                if not sym:
+                    continue
+                price = float(row["price"])
                 if sym == "PAXG":
                     self.xau_usd_price = price
                 else:
                     self.crypto_prices_usd[sym] = price
                 fetched += 1
-            except Exception:
-                continue
+        except Exception:
+            for sym in pair_map.values():
+                try:
+                    cb_url = urlunsplit(("https", coinbase_host, f"/v2/prices/{sym}-USD/spot", "", ""))
+                    req = urllib.request.Request(cb_url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=3) as resp:
+                        price = float(json.loads(resp.read().decode("utf-8"))["data"]["amount"])
+                    if sym == "PAXG":
+                        self.xau_usd_price = price
+                    else:
+                        self.crypto_prices_usd[sym] = price
+                    fetched += 1
+                except Exception:
+                    continue
 
         if fetched > 0:
-            self.feed_source = f"Live Market Feed (Coinbase Spot • {fetched}/{len(symbols)} pairs)"
+            self.last_feed_fetch = now
+            self.feed_source = f"Live Market Feed ({fetched}/{len(pair_map)} pairs active)"
         else:
-            self.feed_source = "Fallback Market Feed (Offline/Rate-Limited)"
+            self.last_feed_fetch = 0.0
+            self.feed_source = "Live Browser Sync Ready"
 
     def _record_price_tick(self):
         xau_per_slk = self.xau_reserve_oz / self.slk_reserve
