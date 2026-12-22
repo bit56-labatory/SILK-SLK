@@ -329,7 +329,9 @@
             <strong>${q.title}</strong>
             <span style="color:var(--green);font-weight:700;font-size:0.8rem;">+$${q.grant_usd} sUSD</span>
           </div>
-          <p style="font-size:0.82rem;color:var(--muted);margin:6px 0 8px;">${q.question}</p>
+            <p style="font-size:0.8rem;line-height:1.45;margin:6px 0;">${q.summary}</p>
+            <p style="font-size:0.76rem;color:var(--brand);margin:0 0 8px;"><strong>Market Lab:</strong> ${q.market_lab}</p>
+            <p style="font-size:0.82rem;color:var(--muted);margin:6px 0 8px;">${q.question}</p>
           ${optsHtml}
           <button class="btn" style="padding:8px;font-size:0.82rem;margin-top:8px;" onclick="submitQuiz('${modId}')">Submit &amp; Unlock Grant</button>
         </div>`;

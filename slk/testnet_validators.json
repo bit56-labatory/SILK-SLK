@@ -1,0 +1,26 @@
+[
+  {
+    "moniker": "silk-testnet-validator-01",
+    "address": "silk138dd4a4066452474858e4c95b693f52f685c63ee",
+    "jurisdiction": "US",
+    "power": "1000000",
+    "pub_key_ed25519": "Mjg2NDVhMDcwOWUwNmFjMGNhM2RlM2Y0MjVjNDA5ZjM3ODQxNDc4MGVlNmNiNWU0YjAxN2M2NmNlYmI0NDUzNQ==",
+    "pub_key_mldsa65": "ODA1OWM5MjI2M2E3ZmEwNWZiNjM3ODljNGQ1YTkxZDkyMWIxY2NlMDhlMzc4NTVhOGFiNzMwMDM5ZTc4ODhiYQ=="
+  },
+  {
+    "moniker": "silk-testnet-validator-02",
+    "address": "silk145fb2163db1a1addce02fc2989ded4af356ea0a9",
+    "jurisdiction": "US",
+    "power": "1000000",
+    "pub_key_ed25519": "OTUxNmMyMzk4Mzg3MTNmZDUxMGFkYWM1ZDU0NmZkMGNkMWIxODgzNGEyZmQzYWU0Zjk3NmY1ZWQ4MGZiZGNhYQ==",
+    "pub_key_mldsa65": "MjgwZjRiYzYwM2NkYWQwN2RhNzk0NTBkMTg3M2NkNWI5NTE5YWIzMDQwYjQ2NmFkMDM3ZTRlNmM4OGM3ZWU0Mw=="
+  },
+  {
+    "moniker": "silk-testnet-validator-03",
+    "address": "silk1c900461ff9f48eee4af436744a12a75c0cd13c75",
+    "jurisdiction": "US",
+    "power": "1000000",
+    "pub_key_ed25519": "MTY5ODUyMDdmMDgzODQ1ZWY1NDdiZTlkNWRlYzA1ZTRmNmE0NDMwYjI0ZTM5NDYxN2JkNmFiZTdkNGU4NTk0Ng==",
+    "pub_key_mldsa65": "MDljMTkxZTMzZTllYjEzZjA1ODMyZDQzZWU3NDQzZTEyYTNjNDQzMjQ5MGY0ZmE1Mjg5ZjM1NGEyNjA4NzAzYw=="
+  }
+]

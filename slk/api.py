@@ -120,41 +120,7 @@ class QuizSubmitRequest(BaseModel):
     module_id: str
     answer_index: int
 
-ACADEMY_QUIZZES = {
-    "mod1": {
-        "title": "Budgeting & Stable Money (sUSD)",
-        "grant_usd": 25.0,
-        "question": "Why does Silk Pay use 1:1 reserved sUSD for campus coffee & textbook purchases instead of a volatile coin?",
-        "options": [
-            "So $25.00 of lunch & book money stays worth exactly $25.00 at checkout",
-            "Because sUSD has no reserve backing",
-            "To slow down settlement to 3 business days",
-        ],
-        "correct_index": 0,
-    },
-    "mod2": {
-        "title": "Inflation, Gold (XAU) & Asset Allocation",
-        "grant_usd": 25.0,
-        "question": "How does Silk establish transparent commodity price discovery for SLK?",
-        "options": [
-            "By hiding all reserve balances off-chain",
-            "By pairing SLK directly against tokenized physical gold (SLK/XAU) liquidity pools",
-            "By printing unlimited new SLK every week",
-        ],
-        "correct_index": 1,
-    },
-    "mod3": {
-        "title": "AI Security & Post-Quantum Safety",
-        "grant_usd": 50.0,
-        "question": "What does Silk's AI Mempool Sentinel do if a hacker attempts a 99% flash-drain attack?",
-        "options": [
-            "It waits until after the money is stolen to send an email",
-            "It quarantines the malicious transaction pre-finality before it enters a block",
-            "It disables encryption on the user's keystore",
-        ],
-        "correct_index": 1,
-    },
-}
+from academy import ACADEMY_CURRICULUM as ACADEMY_QUIZZES
 
 @app.get("/", response_class=HTMLResponse)
 def serve_dashboard():
@@ -228,7 +194,14 @@ def get_user_activity(address: str):
 @app.get("/academy/quizzes")
 def get_academy_quizzes():
     return {
-        k: {"title": v["title"], "grant_usd": v["grant_usd"], "question": v["question"], "options": v["options"]}
+        k: {
+            "title": v["title"],
+            "grant_usd": v["grant_usd"],
+            "summary": v["summary"],
+            "market_lab": v["market_lab"],
+            "question": v["question"],
+            "options": v["options"],
+        }
         for k, v in ACADEMY_QUIZZES.items()
     }
 

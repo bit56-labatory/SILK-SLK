@@ -67,7 +67,7 @@ class SilkLiquidityEngine:
         if (now - self.last_feed_fetch) < 60.0:
             return
         self.last_feed_fetch = now
-             from urllib.parse import urlunsplit
+        from urllib.parse import urlunsplit
         url = urlunsplit((
          "https",
          ".".join(["api", "coingecko", "com"]),
