@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://googleapis.com" />
+  <link rel="stylesheet" href="/static/silk.css" />
+  <title>SILK — Investments (Coming Soon)</title>
+  <style>
+    nav { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 22px; }
+    .nav-inner, .wrap { max-width: 1020px; margin: 0 auto; }
+    .nav-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.86rem; font-weight: 600; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .wrap { padding: 34px 22px 60px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 22px 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .notice { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 0.82rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="silk-wordmark" style="font-size:2rem;">SILK</a>
+    <div class="nav-links">
+      <a href="/silk-pay">Silk Pay</a>
+      <a href="/academy">Academy</a>
+      <a href="/finances">Finances</a>
+      <a href="/investments" style="color:var(--brand);">Investments</a>
+      <a href="/demos">Live Demos</a>
+      <a href="/app" class="silk-pill-btn active">Open Silk App</a>
+      <button type="button" class="silk-pill-btn" id="theme-btn" onclick="toggleTheme()">Dark Mode</button>
+    </div>
+  </div>
+</nav>
+<div class="wrap">
+  <span class="silk-pill-btn active">Coming in the Near Future &bull; Pre-Launch Preview</span>
+  <h1 style="margin:12px 0 8px;">Silk Investments</h1>
+  <p style="color:var(--muted); max-width:740px;">Designed to pair low-minimum investing with transparent allocation tracks and multi-timeframe charting (<code>15m</code> through <code>1Y</code> with <code>50 EMA</code>) once required licensing and custodial partnerships are complete.</p>
+  <div class="grid">
+    <div class="card"><h3>Track 1 &mdash; Reserve &amp; Gold Core</h3><p style="color:var(--muted); margin:0;">Planned conservative model combining target 1:1 <code>sUSD</code> reserves with tokenized gold (<code>XAU</code> / <code>PAXG</code>) exposure.</p></div>
+    <div class="card"><h3>Track 2 &mdash; Multi-Asset Growth</h3><p style="color:var(--muted); margin:0;">Planned balanced model spanning gold reserves, liquid digital assets (BTC, ETH, SOL), and <code>SLK</code> with periodic rebalancing.</p></div>
+    <div class="card"><h3>Track 3 &mdash; Silk Ecosystem Focus</h3><p style="color:var(--muted); margin:0;">Planned higher-volatility model centered on <code>SLK/XAU</code> and <code>SLK/USD</code> pairs alongside position-sizing controls.</p></div>
+  </div>
+  <div class="notice"><strong>Pre-Launch Disclosure:</strong> Silk Investments is not live and does not accept deposits or manage customer assets today. Launch is contingent on entity formation, regulatory registration or licensed partner integration, and qualified custody. Investing involves risk of loss, and returns are never guaranteed.</div>
+</div>
+<script>
+  function applyTheme(d) { document.body.classList.toggle("dark", d); document.getElementById("theme-btn").textContent = d ? "Light Mode" : "Dark Mode"; }
+  function toggleTheme() { const n = !document.body.classList.contains("dark"); localStorage.setItem("silk-theme", n ? "dark" : "light"); applyTheme(n); }
+  applyTheme(localStorage.getItem("silk-theme") === "dark");
+</script>
+</body>
+</html>

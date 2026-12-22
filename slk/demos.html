@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://googleapis.com" />
+  <link rel="stylesheet" href="/static/silk.css" />
+  <title>SILK — Hosted Live Demos</title>
+  <style>
+    nav { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 22px; }
+    .nav-inner, .wrap { max-width: 1060px; margin: 0 auto; }
+    .nav-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.86rem; font-weight: 600; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .wrap { padding: 34px 22px 60px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .demo-panel { display: none; }
+    .demo-panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .btn { padding: 10px 16px; border-radius: 10px; border: none; font-weight: 700; font-size: 0.86rem; cursor: pointer; background: #0f172a; color: #ffffff; }
+    body.dark .btn { background: #38bdf8; color: #04121f; }
+    .btn-green { background: #059669 !important; color: #ffffff !important; }
+    .btn-red { background: #dc2626 !important; color: #ffffff !important; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+    input, select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 0.88rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #f8fafc; border-left: 4px solid #38bdf8; padding: 12px 16px; border-radius: 8px; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="silk-wordmark" style="font-size:2rem;">SILK</a>
+    <div class="nav-links">
+      <a href="/silk-pay">Silk Pay</a>
+      <a href="/academy">Academy</a>
+      <a href="/finances">Finances</a>
+      <a href="/investments">Investments</a>
+      <a href="/demos" style="color:var(--brand);">Live Demos</a>
+      <a href="/app" class="silk-pill-btn active">Open Silk App</a>
+      <button type="button" class="silk-pill-btn" id="theme-btn" onclick="toggleTheme()">Dark Mode</button>
+    </div>
+  </div>
+</nav>
+<div class="wrap">
+  <h1>Hosted Live Demos</h1>
+  <p style="color:var(--muted);">Interactive sandbox running against our Layer-1 prototype node.</p>
+  <div class="tf-strip" style="margin:14px 0 18px; gap:8px;">
+    <button type="button" class="silk-pill-btn active" onclick="showDemo('pool', this)">Gold SLK/XAU Pool</button>
+    <button type="button" class="silk-pill-btn" onclick="showDemo('defense', this)">AI Attack Defense</button>
+    <button type="button" class="silk-pill-btn" onclick="showDemo('wallet', this)">Create Wallet</button>
+    <button type="button" class="silk-pill-btn" onclick="showDemo('settle', this)">Send &amp; Seal Block</button>
+  </div>
+
+  <div id="demo-pool" class="demo-panel active card">
+    <h3>SLK / XAU (Gold) AMM Liquidity Pool</h3>
+    <p class="mono" style="color:var(--muted);" id="m-reserves">Loading pool reserves...</p>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; align-items:end;">
+      <div>
+        <label>Direction</label>
+        <select id="swap-dir">
+          <option value="XAU_TO_SLK">Buy SLK with Gold (oz XAU)</option>
+          <option value="SLK_TO_XAU">Sell SLK for Gold (SLK)</option>
+        </select>
+      </div>
+      <div><label>Amount</label><input id="swap-amt" type="number" step="0.1" value="5" /></div>
+      <div><button type="button" class="btn" style="width:100%; background:#facc15; color:#1a1400;" onclick="executeSwap()">Execute AMM Swap</button></div>
+    </div>
+  </div>
+
+  <div id="demo-defense" class="demo-panel card">
+    <h3>AI Mempool Sentinel Quarantine Log</h3>
+    <div style="display:flex; gap:10px; margin-bottom:12px;">
+      <button type="button" class="btn btn-red" onclick="simulateCyberAttack()">Simulate Cyber Attack</button>
+      <button type="button" class="btn btn-green" onclick="sealBlock()">Seal Block Now</button>
+    </div>
+    <table>
+      <thead><tr><th>Risk</th><th>Sender</th><th>SLK</th><th>Reason</th></tr></thead>
+      <tbody id="quarantine-body"></tbody>
+    </table>
+  </div>
+
+  <div id="demo-wallet" class="demo-panel card">
+    <h3>Create Encrypted PQC Demo Wallet</h3>
+    <div class="grid-2">
+      <div>
+        <label>Label</label><input id="w-label" placeholder="e.g. Demo_Guest_01" />
+        <label>Tier</label>
+        <select id="w-tier">
+          <option value="0">Tier 0</option>
+          <option value="1" selected>Tier 1</option>
+          <option value="2">Tier 2</option>
+        </select>
+        <label>Passphrase</label><input id="w-pass" type="password" value="strong-pass-2026!" />
+        <label>Demo Grant (SLK)</label><input id="w-grant" type="number" value="500" />
+        <button type="button" class="btn" style="width:100%; margin-top:12px;" onclick="createWallet()">Generate Wallet</button>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th>Label</th><th>Address</th><th>SLK</th></tr></thead>
+          <tbody id="wallets-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="demo-settle" class="demo-panel card">
+    <h3>Sign Settlement &amp; Seal Block</h3>
+    <div class="grid-2">
+      <div>
+        <label>Sender</label><select id="tx-sender"></select>
+        <label>Passphrase</label><input id="tx-pass" type="password" value="strong-pass-2026!" />
+        <label>Recipient Address</label><input id="tx-recipient" placeholder="silk1..." />
+        <label>Amount (SLK)</label><input id="tx-amount" type="number" value="25" />
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="button" class="btn" onclick="sendTx()">Sign &amp; Submit</button>
+          <button type="button" class="btn btn-green" onclick="sealBlock()">Seal Block</button>
+        </div>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th>Block</th><th>Txs</th><th>Hash</th></tr></thead>
+          <tbody id="blocks-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+  function applyTheme(d) {
+    document.body.classList.toggle("dark", d);
+    document.getElementById("theme-btn").textContent = d ? "Light Mode" : "Dark Mode";
+  }
+  function toggleTheme() {
+    const n = !document.body.classList.contains("dark");
+    localStorage.setItem("silk-theme", n ? "dark" : "light");
+    applyTheme(n);
+  }
+  applyTheme(localStorage.getItem("silk-theme") === "dark");
+
+  function showDemo(id, btn) {
+    document.querySelectorAll(".demo-panel").forEach((p) => p.classList.remove("active"));
+    btn.parentElement.querySelectorAll(".silk-pill-btn").forEach((b) => b.classList.remove("active"));
+    document.getElementById("demo-" + id).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  function showToast(msg, isErr = false) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.borderLeftColor = isErr ? "#dc2626" : "#059669";
+    t.style.display = "block";
+    setTimeout(() => { t.style.display = "none"; }, 4000);
+  }
+
+  async function postJson(url, body) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      showToast(d.detail || "Request failed", true);
+      return null;
+    }
+    return d;
+  }
+
+  async function refreshAll() {
+    const [status, mkt, wData, qData] = await Promise.all([
+      fetch("/status").then((r) => r.json()),
+      fetch("/market").then((r) => r.json()),
+      fetch("/wallets").then((r) => r.json()),
+      fetch("/quarantine").then((r) => r.json()),
+    ]);
+    document.getElementById("m-reserves").textContent =
+      `Reserves: ${mkt.slk_reserve.toLocaleString()} SLK + ${mkt.xau_reserve_oz} oz XAU ($${mkt.xau_usd}/oz) | TVL: $${mkt.pool_tvl_usd.toLocaleString()} | Fees: $${mkt.fees_collected_usd}`;
+
+    const wBody = document.getElementById("wallets-body");
+    const sel = document.getElementById("tx-sender");
+    wBody.innerHTML = "";
+    sel.innerHTML = "";
+    wData.wallets.forEach((w) => {
+      wBody.innerHTML += `<tr><td><strong>${w.label}</strong></td><td class="mono" style="cursor:pointer;color:var(--brand);" onclick="document.getElementById('tx-recipient').value='${w.address}';showToast('Copied');">${w.address.slice(0, 14)}...</td><td>${w.balance_slk.toLocaleString()}</td></tr>`;
+      const o = document.createElement("option");
+      o.value = w.label;
+      o.textContent = `${w.label} (${w.balance_slk} SLK)`;
+      sel.appendChild(o);
+    });
+
+    document.getElementById("quarantine-body").innerHTML = qData.records.length === 0
+      ? `<tr><td colspan="4" style="color:var(--muted);">No quarantined transactions yet.</td></tr>`
+      : qData.records.slice(0, 6).map((r) => `<tr><td>${r.risk_score}</td><td class="mono">${r.sender.slice(0, 12)}...</td><td>${(r.amount_uslk / 1e8).toLocaleString()}</td><td class="mono">${r.reason}</td></tr>`).join("");
+
+    const bBody = document.getElementById("blocks-body");
+    bBody.innerHTML = "";
+    for (let h = status.tip_height; h >= Math.max(0, status.tip_height - 4); h--) {
+      const b = await fetch(`/blocks/${h}`).then((r) => r.json());
+      bBody.innerHTML += `<tr><td>#${b.height}</td><td>${b.tx_count}</td><td class="mono">${b.block_hash.slice(0, 12)}...</td></tr>`;
+    }
+  }
+
+  async function executeSwap() {
+    const d = await postJson("/market/swap", {
+      direction: document.getElementById("swap-dir").value,
+      amount: parseFloat(document.getElementById("swap-amt").value),
+    });
+    if (d) { showToast("AMM swap executed."); refreshAll(); }
+  }
+
+  async function createWallet() {
+    const d = await postJson("/wallets/create", {
+      label: document.getElementById("w-label").value,
+      kyc_tier: parseInt(document.getElementById("w-tier").value),
+      passphrase: document.getElementById("w-pass").value,
+      initial_grant_slk: parseFloat(document.getElementById("w-grant").value),
+    });
+    if (d) { showToast(`Created ${d.label}`); refreshAll(); }
+  }
+
+  async function sendTx() {
+    const amt = parseFloat(document.getElementById("tx-amount").value);
+    const d = await postJson("/tx/send", {
+      sender_label: document.getElementById("tx-sender").value,
+      sender_passphrase: document.getElementById("tx-pass").value,
+      recipient_address: document.getElementById("tx-recipient").value,
+      amount_slk: amt,
+      usd_equivalent: amt,
+    });
+    if (d) { showToast(d.status); refreshAll(); }
+  }
+
+  async function sealBlock() {
+    const b = await postJson("/blocks/seal");
+    if (b) { showToast(`Sealed Block #${b.height}`); refreshAll(); }
+  }
+
+  async function simulateCyberAttack() {
+    await fetch("/wallets/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        label: "ExploitBot_Tier0",
+        kyc_tier: 0,
+        passphrase: "bot-pass-2026!",
+        initial_grant_slk: 1000,
+      }),
+    });
+    const list = (await fetch("/wallets").then((r) => r.json())).wallets;
+    const target = list.find((x) => x.label !== "ExploitBot_Tier0") || list[0];
+    const d = await postJson("/tx/send", {
+      sender_label: "ExploitBot_Tier0",
+      sender_passphrase: "bot-pass-2026!",
+      recipient_address: target.address,
+      amount_slk: 995,
+      usd_equivalent: 45,
+      tx_type: "EXPLOIT_FLASH_DRAIN",
+    });
+    if (d) { showToast(`AI Sentinel: ${d.status}`, true); refreshAll(); }
+  }
+
+  refreshAll();
+</script>
+</body>
+</html>

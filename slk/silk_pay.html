@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://googleapis.com" />
+  <link rel="stylesheet" href="/static/silk.css" />
+  <title>SILK — Lifestyle &amp; Silk Pay</title>
+  <style>
+    nav { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 22px; }
+    .nav-inner, .wrap { max-width: 1020px; margin: 0 auto; }
+    .nav-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.86rem; font-weight: 600; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .wrap { padding: 34px 22px 60px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 20px 0 30px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 14px; }
+    details { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+    summary { font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="silk-wordmark" style="font-size:2rem;">SILK</a>
+    <div class="nav-links">
+      <a href="/silk-pay" style="color:var(--brand);">Silk Pay</a>
+      <a href="/academy">Academy</a>
+      <a href="/finances">Finances</a>
+      <a href="/investments">Investments</a>
+      <a href="/demos">Live Demos</a>
+      <a href="/app" class="silk-pill-btn active">Open Silk App</a>
+      <button type="button" class="silk-pill-btn" id="theme-btn" onclick="toggleTheme()">Dark Mode</button>
+    </div>
+  </div>
+</nav>
+<div class="wrap">
+  <h1>Silk Lifestyle &amp; Pay Options</h1>
+  <p style="color:var(--muted); max-width:720px;">Designed for daily expenditure&mdash;from basic commodities, groceries, and fuel to monthly bills, peer transfers, and major purchases.</p>
+  <div class="grid">
+    <div class="card"><h3>QR Checkout &amp; Peer Transfers</h3><p style="color:var(--muted); margin:0;">Generate scannable payment requests and settle demo balances in seconds using <code>sUSD</code> or <code>SLK</code>.</p></div>
+    <div class="card"><h3>Bills &amp; Everyday Commodities</h3><p style="color:var(--muted); margin:0;">Keep household bills and routine spending in <code>sUSD</code> so daily budgets stay insulated from market swings.</p></div>
+    <div class="card"><h3>Planned Debit &amp; Mobile Wallet</h3><p style="color:var(--muted); margin:0;">Future Visa and Apple Pay Just-in-Time (JIT) funding is planned through licensed sponsor banks and card issuers post-incorporation.</p></div>
+  </div>
+  <h2>Customer Service &amp; Common Questions</h2>
+  <details open><summary>Can I link a real bank account or spend at stores today?</summary><p style="color:var(--muted); margin:8px 0 0;">Not yet. Current balances in <code>/app</code> are sandbox units. Real ACH funding, physical cards, and Apple Pay require incorporation and regulated banking partners.</p></details>
+  <details><summary>How do I recover access or report a suspicious payment?</summary><p style="color:var(--muted); margin:8px 0 0;">Accounts unlock with your handle and encrypted keystore passphrase. Automated AI Mempool Sentinel rules flag and quarantine high-risk transfers prior to block finality.</p></details>
+  <details><summary>What fees apply during the prototype?</summary><p style="color:var(--muted); margin:8px 0 0;">Sandbox transfers carry no real-money fees. Simulated pool swaps apply a 0.3% liquidity fee in test units to demonstrate reserve accounting.</p></details>
+  <details><summary>Does Silk support both SLK and sUSD?</summary><p style="color:var(--muted); margin:8px 0 0;">Yes. Users can hold floating <code>SLK</code> alongside target 1:1 <code>sUSD</code> units inside one wallet interface.</p></details>
+</div>
+<script>
+  function applyTheme(d) { document.body.classList.toggle("dark", d); document.getElementById("theme-btn").textContent = d ? "Light Mode" : "Dark Mode"; }
+  function toggleTheme() { const n = !document.body.classList.contains("dark"); localStorage.setItem("silk-theme", n ? "dark" : "light"); applyTheme(n); }
+  applyTheme(localStorage.getItem("silk-theme") === "dark");
+</script>
+</body>
+</html>
+

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://googleapis.com" />
+  <link rel="stylesheet" href="/static/silk.css" />
+  <title>SILK — Finances, Allocation &amp; SLK/USD to sUSD</title>
+  <style>
+    nav { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 22px; }
+    .nav-inner, .wrap { max-width: 1020px; margin: 0 auto; }
+    .nav-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 0.86rem; font-weight: 600; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .wrap { padding: 34px 22px 60px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+    .notice { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="silk-wordmark" style="font-size:2rem;">SILK</a>
+    <div class="nav-links">
+      <a href="/silk-pay">Silk Pay</a>
+      <a href="/academy">Academy</a>
+      <a href="/finances" style="color:var(--brand);">Finances</a>
+      <a href="/investments">Investments</a>
+      <a href="/demos">Live Demos</a>
+      <a href="/app" class="silk-pill-btn active">Open Silk App</a>
+      <button type="button" class="silk-pill-btn" id="theme-btn" onclick="toggleTheme()">Dark Mode</button>
+    </div>
+  </div>
+</nav>
+<div class="wrap">
+  <h1>Finances &amp; Capital Discipline</h1>
+  <p style="color:var(--muted); max-width:760px;">General educational frameworks for routing outside income into Silk without over-allocating essential living capital.</p>
+
+  <div class="card">
+    <h3>1. Money Allocation Before Using or Investing</h3>
+    <p style="color:var(--muted); margin:0;">Fund fixed bills, taxes, and an emergency cash buffer in stable accounts first. Only route surplus capital from paychecks or outside accounts into Silk so market swings never force you to sell at a loss to cover rent or groceries.</p>
+  </div>
+  <div class="card">
+    <h3>2. Short-Term vs. Long-Term Risk Management</h3>
+    <p style="color:var(--muted); margin:0;">Short-term funds needed within 1&ndash;12 months belong in low-volatility reserves rather than floating assets. For longer horizons, cap single-position risk (commonly 1%&ndash;2% of total equity per trade), avoid borrowed leverage, and rebalance periodically rather than chasing spikes.</p>
+  </div>
+  <div class="card">
+    <h3>3. How <code>SLK/USD &rarr; sUSD</code> Works Right Now</h3>
+    <p style="color:var(--muted); margin:0;">In the current prototype (<code>slk/oracle.py</code> and <code>slk/api.py</code>), <code>SLK/USD</code> is derived from the <code>SLK/XAU</code> gold pool ratio multiplied by live <code>PAXG</code> gold spot USD. When a logged-in user sells <code>SLK</code> on <code>SLK/USD</code> inside <code>/app</code>, the backend deducts <code>SLK</code> from their account ledger, adds <code>SLK</code> back into the liquidity reserve (nudging the spot quote), and credits the matching dollar amount directly into their <code>sUSD</code> balance for spending or reallocation.</p>
+  </div>
+  <div class="card">
+    <h3>4. Optional Company Share Ownership as Silk Grows</h3>
+    <p style="color:var(--muted); margin:0;">Shares are <strong>not</strong> currently offered for sale. Once Silk incorporates and meets applicable U.S. securities rules (such as Regulation Crowdfunding, Regulation A+, or accredited exemptions), eligible users may optionally evaluate equity ownership separately from holding <code>SLK</code> or <code>sUSD</code>.</p>
+  </div>
+  <div class="notice">General educational information only&mdash;not individualized financial, tax, or investment advice. All asset prices can decline, and principal is at risk.</div>
+</div>
+<script>
+  function applyTheme(d) { document.body.classList.toggle("dark", d); document.getElementById("theme-btn").textContent = d ? "Light Mode" : "Dark Mode"; }
+  function toggleTheme() { const n = !document.body.classList.contains("dark"); localStorage.setItem("silk-theme", n ? "dark" : "light"); applyTheme(n); }
+  applyTheme(localStorage.getItem("silk-theme") === "dark");
+</script>
+</body>
+</html>

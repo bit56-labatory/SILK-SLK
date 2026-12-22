@@ -132,6 +132,30 @@ def serve_silk_consumer_app():
     app_path = BASE_DIR / "app.html"
     return app_path.read_text(encoding="utf-8") if app_path.exists() else "<h1>Silk App</h1>"
 
+def _serve_page(filename: str, fallback_title: str) -> str:
+    page_path = BASE_DIR / filename
+    return page_path.read_text(encoding="utf-8") if page_path.exists() else f"<h1>{fallback_title}</h1>"
+
+@app.get("/silk-pay", response_class=HTMLResponse)
+def serve_silk_pay_page():
+    return _serve_page("silk_pay.html", "Silk Lifestyle & Pay")
+
+@app.get("/academy", response_class=HTMLResponse)
+def serve_academy_page():
+    return _serve_page("academy_page.html", "Silk Academy")
+
+@app.get("/finances", response_class=HTMLResponse)
+def serve_finances_page():
+    return _serve_page("finances.html", "Silk Finances")
+
+@app.get("/investments", response_class=HTMLResponse)
+def serve_investments_page():
+    return _serve_page("investments.html", "Silk Investments")
+
+@app.get("/demos", response_class=HTMLResponse)
+def serve_demos_page():
+    return _serve_page("demos.html", "Silk Hosted Live Demos")
+
 @app.post("/auth/register")
 def auth_register(req: AuthRegisterRequest):
     clean_label = req.handle.strip().replace(" ", "_")
