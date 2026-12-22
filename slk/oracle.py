@@ -4,6 +4,7 @@ import time
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Dict, List
+from urllib.parse import urlunsplit
 
 @dataclass
 class SilkLiquidityEngine:
@@ -62,39 +63,33 @@ class SilkLiquidityEngine:
         self.refresh_live_feeds()
 
     def refresh_live_feeds(self):
-        """Fetches live crypto & tokenized gold (PAXG -> XAU) prices every 60 seconds."""
+        """Fetches live Coinbase spot prices for crypto + PAXG gold every 60 seconds."""
         now = time.time()
         if (now - self.last_feed_fetch) < 60.0:
             return
         self.last_feed_fetch = now
-        from urllib.parse import urlunsplit
-        url = urlunsplit((
-         "https",
-         ".".join(["api", "coingecko", "com"]),
-         "/api/v3/simple/price",
-         "ids=bitcoin,ethereum,solana,ripple,cardano,avalanche-2,chainlink,pax-gold&vs_currencies=usd",
-         "",
-        ))
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Silk-L1-Oracle/1.0"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            mapping = {
-                "bitcoin": "BTC",
-                "ethereum": "ETH",
-                "solana": "SOL",
-                "ripple": "XRP",
-                "cardano": "ADA",
-                "avalanche-2": "AVAX",
-                "chainlink": "LINK",
-            }
-            for cg_id, sym in mapping.items():
-                if cg_id in data and "usd" in data[cg_id]:
-                    self.crypto_prices_usd[sym] = float(data[cg_id]["usd"])
-            if "pax-gold" in data and "usd" in data["pax-gold"]:
-                self.xau_usd_price = float(data["pax-gold"]["usd"])
-            self.feed_source = "Live Market Feed (CoinGecko + LBMA/PAXG Gold)"
-        except Exception:
+
+        host = ".".join(["api", "coinbase", "com"])
+        symbols = ["BTC", "ETH", "SOL", "XRP", "ADA", "AVAX", "LINK", "PAXG"]
+        fetched = 0
+        for sym in symbols:
+            try:
+                spot_url = urlunsplit(("https", host, f"/v2/prices/{sym}-USD/spot", "", ""))
+                req = urllib.request.Request(spot_url, headers={"User-Agent": "Silk-L1-Oracle/1.0"})
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                price = float(payload["data"]["amount"])
+                if sym == "PAXG":
+                    self.xau_usd_price = price
+                else:
+                    self.crypto_prices_usd[sym] = price
+                fetched += 1
+            except Exception:
+                continue
+
+        if fetched > 0:
+            self.feed_source = f"Live Market Feed (Coinbase Spot • {fetched}/{len(symbols)} pairs)"
+        else:
             self.feed_source = "Fallback Market Feed (Offline/Rate-Limited)"
 
     def _record_price_tick(self):
@@ -128,11 +123,9 @@ class SilkLiquidityEngine:
         slk_usd_val = slk_balance * rates["slk_usd"]
         xau_usd_val = assets.get("XAU", 0.0) * self.xau_usd_price
         susd_val = assets.get("sUSD", 0.0)
-
-        crypto_usd_total = 0.0
-        for sym, price in self.crypto_prices_usd.items():
-            crypto_usd_total += assets.get(sym, 0.0) * price
-
+        crypto_usd_total = sum(
+            assets.get(sym, 0.0) * price for sym, price in self.crypto_prices_usd.items()
+        )
         total_usd = round(susd_val + slk_usd_val + xau_usd_val + crypto_usd_total, 2)
         return {
             "address": address,
@@ -183,7 +176,6 @@ class SilkLiquidityEngine:
         slk_usd = xau_per_slk * self.xau_usd_price
         slk_gbp = slk_usd / self.gbp_usd_rate
         tvl_usd = (self.slk_reserve * slk_usd) + (self.xau_reserve_oz * self.xau_usd_price)
-
         return {
             "pair": "SLK/XAU",
             "feed_source": self.feed_source,
@@ -207,16 +199,13 @@ class SilkLiquidityEngine:
         fee_oz = xau_oz_in * self.swap_fee_rate
         net_xau_in = xau_oz_in - fee_oz
         k = self.slk_reserve * self.xau_reserve_oz
-
         new_xau = self.xau_reserve_oz + net_xau_in
         new_slk = k / new_xau
         slk_out = self.slk_reserve - new_slk
-
         self.xau_reserve_oz = new_xau
         self.slk_reserve = new_slk
         self.fees_collected_usd += fee_oz * self.xau_usd_price
         self._record_price_tick()
-
         return {
             "side": "BUY_SLK_WITH_GOLD",
             "xau_in_oz": round(xau_oz_in, 4),
@@ -231,17 +220,14 @@ class SilkLiquidityEngine:
         fee_slk = slk_in * self.swap_fee_rate
         net_slk_in = slk_in - fee_slk
         k = self.slk_reserve * self.xau_reserve_oz
-
         new_slk = self.slk_reserve + net_slk_in
         new_xau = k / new_slk
         xau_out = self.xau_reserve_oz - new_xau
-
         slk_usd_before = (self.xau_reserve_oz / self.slk_reserve) * self.xau_usd_price
         self.slk_reserve = new_slk
         self.xau_reserve_oz = new_xau
         self.fees_collected_usd += fee_slk * slk_usd_before
         self._record_price_tick()
-
         return {
             "side": "SELL_SLK_FOR_GOLD",
             "slk_in": round(slk_in, 2),

@@ -34,10 +34,11 @@
     .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); background: var(--surface); }
     .view { display: none; padding: 18px; }
     .view.active { display: block; }
-    .balance-card { background: var(--card-grad); color: #f8fafc; border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+    .balance-card { background: var(--card-grad); color: #f8fafc; border-radius: 18px; padding: 18px; margin-bottom: 14px; }
     .bal-sub { font-size: 0.74rem; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.5px; }
     .bal-main { font-size: 2rem; font-weight: 800; margin: 4px 0 12px; color: #ffffff; }
     .asset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.15); font-size: 0.82rem; color: #e2e8f0; }
+    .visa-card { background: linear-gradient(135deg, #0f172a, #1e293b 65%, #334155); color: #f8fafc; border-radius: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid #475569; }
     .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
     .card h3 { margin: 0 0 10px; font-size: 0.94rem; color: var(--text); }
     label { display: block; font-size: 0.76rem; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
@@ -68,11 +69,10 @@
 
   <div id="msg"></div>
 
-  <!-- AUTH SCREEN (SHOWN UNTIL LOGGED IN) -->
   <div id="auth-screen" style="padding:20px;">
     <div class="card">
       <h3>Sign In to Your Silk Account</h3>
-      <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">Unlock your encrypted post-quantum keystore (`Ed25519` + `ML-DSA-65`).</p>
+      <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">Unlock your encrypted post-quantum keystore (Ed25519 + ML-DSA-65).</p>
       <label>Silk Handle</label>
       <input id="login-handle" value="Scholar_Grad_2027" />
       <label>Keystore Passphrase</label>
@@ -96,7 +96,6 @@
     </div>
   </div>
 
-  <!-- MAIN AUTHENTICATED APP -->
   <div id="app-shell" style="display:none;">
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('pay', this)">Silk Pay</button>
@@ -113,6 +112,18 @@
           <div><span style="color:#94a3b8;">SLK Coin:</span> <strong style="color:#38bdf8;" id="b-slk">0 SLK</strong></div>
           <div><span style="color:#94a3b8;">Gold (XAU):</span> <strong style="color:#facc15;" id="b-xau">0 oz</strong></div>
           <div><span style="color:#94a3b8;">All Crypto:</span> <strong id="b-crypto">$0.00</strong></div>
+        </div>
+      </div>
+
+      <div class="visa-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-family:'Oleo Script',cursive,serif; font-style:italic; font-size:1.35rem;">SILK</span>
+          <span style="font-size:0.72rem; font-weight:700; letter-spacing:0.6px; color:#cbd5e1;">DEBIT • VISA (JIT PREVIEW)</span>
+        </div>
+        <div style="font-family:monospace; font-size:0.98rem; letter-spacing:2px; margin:14px 0 10px;">4532 •••• •••• 2027</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.76rem; color:#cbd5e1;">
+          <span>Funded 1:1 by sUSD</span>
+          <button type="button" onclick="simulateCardTap()" style="border:none; border-radius:8px; padding:6px 10px; background:#000000; color:#ffffff; font-weight:700; font-size:0.74rem; cursor:pointer;">Pay Tap ($18.50 Gas)</button>
         </div>
       </div>
 
@@ -283,7 +294,6 @@
     document.getElementById("auth-screen").style.display = "block";
     document.getElementById("user-subtitle").textContent = "Sovereign Money & Markets";
   }
-
   function renderChart(points) {
     const svg = document.getElementById("price-chart");
     if (!points || points.length < 2) return;
@@ -297,17 +307,18 @@
     }).join(" ");
     svg.innerHTML = `<polyline fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />`;
   }
+
   function toggleReceiveQR() {
     const panel = document.getElementById("qr-panel");
     if (panel.style.display === "block") { panel.style.display = "none"; return; }
     if (!currentUser) return;
     const payload = encodeURIComponent(`silk:${currentUser.address}?currency=sUSD`);
-    document.getElementById("qr-title").textContent = `Pay ${currentUser.label} (sUSD)`;
     const qrUrl = new URL("about:blank");
     qrUrl.protocol = "https:";
     qrUrl.hostname = ["api", "qrserver", "com"].join(".");
     qrUrl.pathname = "/v1/create-qr-code/";
     qrUrl.search = "size=160x160&data=" + payload;
+    document.getElementById("qr-title").textContent = `Pay ${currentUser.label} (sUSD)`;
     document.getElementById("qr-img").src = qrUrl.toString();
     document.getElementById("qr-addr").textContent = currentUser.address;
     panel.style.display = "block";
@@ -329,9 +340,9 @@
             <strong>${q.title}</strong>
             <span style="color:var(--green);font-weight:700;font-size:0.8rem;">+$${q.grant_usd} sUSD</span>
           </div>
-            <p style="font-size:0.8rem;line-height:1.45;margin:6px 0;">${q.summary}</p>
-            <p style="font-size:0.76rem;color:var(--brand);margin:0 0 8px;"><strong>Market Lab:</strong> ${q.market_lab}</p>
-            <p style="font-size:0.82rem;color:var(--muted);margin:6px 0 8px;">${q.question}</p>
+          <p style="font-size:0.8rem;line-height:1.45;margin:6px 0;">${q.summary || ""}</p>
+          <p style="font-size:0.76rem;color:var(--brand);margin:0 0 8px;"><strong>Market Lab:</strong> ${q.market_lab || ""}</p>
+          <p style="font-size:0.82rem;color:var(--muted);margin:6px 0 8px;">${q.question}</p>
           ${optsHtml}
           <button class="btn" style="padding:8px;font-size:0.82rem;margin-top:8px;" onclick="submitQuiz('${modId}')">Submit &amp; Unlock Grant</button>
         </div>`;
@@ -351,7 +362,6 @@
     notify(data.status);
     bootAuthenticatedApp();
   }
-
   async function bootAuthenticatedApp() {
     if (!sessionToken) return;
     const meRes = await fetch("/auth/me", { headers: authHeaders() });
@@ -399,6 +409,24 @@
       : act.records.slice(0, 5).map(r => `<div class="row"><span>${r.summary}</span><strong>$${Number(r.usd_value).toFixed(2)}</strong></div>`).join("");
   }
 
+  async function simulateCardTap() {
+    const merchant = document.getElementById("pay-recipient").value;
+    if (!merchant) return notify("No merchant settlement address available.", true);
+    const res = await fetch("/app/pay-susd", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        recipient_address: merchant,
+        usd_amount: 18.5,
+        note: "Apple Pay / Silk Visa JIT Auth — Fuel Pump"
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail, true);
+    notify("APPROVED (<500ms JIT): $18.50 sUSD settled to Visa pool.");
+    bootAuthenticatedApp();
+  }
+
   async function sendPayment() {
     const res = await fetch("/app/pay-susd", {
       method: "POST",
@@ -436,3 +464,4 @@
 </script>
 </body>
 </html>
+
