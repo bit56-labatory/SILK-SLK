@@ -286,26 +286,51 @@ def place_market_order(req: OrderRequest, authorization: Optional[str] = Header(
 
     try:
         if pair == "SLK/USD":
-            slk_qty = round(req.usd_amount / rates["slk_usd"], 4)
+            fee_usd = round(req.usd_amount * liquidity_pool.swap_fee_rate, 4)
+            net_usd = round(req.usd_amount - fee_usd, 4)
+            slk_qty = round(net_usd / rates["slk_usd"], 4)
+            liquidity_pool.fees_collected_usd += fee_usd
             if side == "BUY":
-                liquidity_pool.spend_susd(addr, "silk1vault_public_liquidity_and_market_making", req.usd_amount, f"Buy {slk_qty} SLK")
+                liquidity_pool.spend_susd(
+                    addr,
+                    "silk1vault_public_liquidity_and_market_making",
+                    req.usd_amount,
+                    f"Buy {slk_qty} SLK (0.3% fee: ${fee_usd:.2f})",
+                )
                 node.fund_test_account(addr, slk_qty)
                 liquidity_pool.slk_reserve = max(10_000.0, liquidity_pool.slk_reserve - slk_qty * 0.25)
                 liquidity_pool._record_price_tick()
             else:
+                gross_slk = round(req.usd_amount / rates["slk_usd"], 4)
                 bal_uslk = node.balances.get(addr, 0)
-                needed_uslk = int(round(slk_qty * USLK_PER_SLK))
+                needed_uslk = int(round(gross_slk * USLK_PER_SLK))
                 if bal_uslk < needed_uslk:
-                    raise ValueError(f"Insufficient SLK ({bal_uslk / USLK_PER_SLK:.2f} < {slk_qty}).")
+                    raise ValueError(f"Insufficient SLK ({bal_uslk / USLK_PER_SLK:.2f} < {gross_slk}).")
                 node.balances[addr] -= needed_uslk
                 node.balances["silk1vault_public_liquidity_and_market_making"] += needed_uslk
                 with node.conn:
                     node.conn.execute("UPDATE accounts SET balance_uslk = ? WHERE address = ?;", (node.balances[addr], addr))
-                    node.conn.execute("UPDATE accounts SET balance_uslk = ? WHERE address = ?;", (node.balances["silk1vault_public_liquidity_and_market_making"], "silk1vault_public_liquidity_and_market_making"))
-                liquidity_pool.credit_susd(addr, req.usd_amount, f"Sold {slk_qty} SLK for ${req.usd_amount:.2f} sUSD")
-                liquidity_pool.slk_reserve += slk_qty * 0.25
+                    node.conn.execute(
+                        "UPDATE accounts SET balance_uslk = ? WHERE address = ?;",
+                        (node.balances["silk1vault_public_liquidity_and_market_making"], "silk1vault_public_liquidity_and_market_making"),
+                    )
+                liquidity_pool.credit_susd(
+                    addr,
+                    round(net_usd, 2),
+                    f"Sold {gross_slk} SLK for ${net_usd:.2f} sUSD (0.3% fee: ${fee_usd:.2f})",
+                )
+                liquidity_pool.slk_reserve += gross_slk * 0.25
                 liquidity_pool._record_price_tick()
-            return {"pair": pair, "side": side, "price_usd": rates["slk_usd"], "quantity": slk_qty, "asset": "SLK", "usd_total": req.usd_amount}
+                slk_qty = gross_slk
+            return {
+                "pair": pair,
+                "side": side,
+                "price_usd": rates["slk_usd"],
+                "quantity": slk_qty,
+                "asset": "SLK",
+                "fee_usd": round(fee_usd, 2),
+                "usd_total": req.usd_amount,
+            }
 
         return liquidity_pool.execute_user_trade(addr, pair, side, req.usd_amount)
     except ValueError as err:

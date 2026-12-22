@@ -600,21 +600,20 @@
     bootAuthenticatedApp();
   }
 
-    async function allocateTenPercent() {
+  async function allocateTenPercent() {
     if (!currentUser || !lastMarket) return;
     const tenPct = Math.round(currentUser.portfolio.sUSD * 0.1 * 100) / 100;
     if (tenPct < 0.5) return notify("Keep at least $5.00 sUSD before running a 10% allocation.", true);
-    const netUsd = Math.round(tenPct * 0.997 * 100) / 100;
     const res = await fetch("/market/order", {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({ pair: "SLK/USD", side: "BUY", usd_amount: netUsd }),
+      body: JSON.stringify({ pair: "SLK/USD", side: "BUY", usd_amount: tenPct }),
     });
     const data = await res.json();
     if (!res.ok) return notify(data.detail, true);
-    notify(`Allocated $${tenPct.toFixed(2)} sUSD (0.3% fee: $${(tenPct - netUsd).toFixed(2)}) -> ${data.quantity} SLK`);
+    notify(`Allocated $${tenPct.toFixed(2)} sUSD (0.3% fee: $${Number(data.fee_usd).toFixed(2)}) -> ${data.quantity} SLK`);
     bootAuthenticatedApp();
-  }
+  } 
 
   async function placeTrade(side) {
     const res = await fetch("/market/order", {
