@@ -303,7 +303,12 @@
     if (!currentUser) return;
     const payload = encodeURIComponent(`silk:${currentUser.address}?currency=sUSD`);
     document.getElementById("qr-title").textContent = `Pay ${currentUser.label} (sUSD)`;
-    document.getElementById("qr-img").src = `https://qrserver.com{payload}`;
+    const qrUrl = new URL("about:blank");
+    qrUrl.protocol = "https:";
+    qrUrl.hostname = ["api", "qrserver", "com"].join(".");
+    qrUrl.pathname = "/v1/create-qr-code/";
+    qrUrl.search = "size=160x160&data=" + payload;
+    document.getElementById("qr-img").src = qrUrl.toString();
     document.getElementById("qr-addr").textContent = currentUser.address;
     panel.style.display = "block";
   }

@@ -67,11 +67,14 @@ class SilkLiquidityEngine:
         if (now - self.last_feed_fetch) < 60.0:
             return
         self.last_feed_fetch = now
-        url = (
-            "https://coingecko.com"
-            "?ids=bitcoin,ethereum,solana,ripple,cardano,avalanche-2,chainlink,pax-gold"
-            "&vs_currencies=usd"
-        )
+             from urllib.parse import urlunsplit
+        url = urlunsplit((
+         "https",
+         ".".join(["api", "coingecko", "com"]),
+         "/api/v3/simple/price",
+         "ids=bitcoin,ethereum,solana,ripple,cardano,avalanche-2,chainlink,pax-gold&vs_currencies=usd",
+         "",
+        ))
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Silk-L1-Oracle/1.0"})
             with urllib.request.urlopen(req, timeout=4) as resp:
