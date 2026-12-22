@@ -90,6 +90,14 @@
     </div>
 
     <div id="tab-pay" class="view active">
+        <div class="card">
+        <h3>Post-Spend Allocation (10% sUSD &rarr; SLK)</h3>
+        <p style="font-size:0.78rem; color:var(--muted); margin:0 0 8px;">
+          0% fee on <code>sUSD</code> cash. Preview allocating 10% of your remaining <code>sUSD</code> into <code>SLK</code> (0.3% swap fee deducted only on conversion).
+        </p>
+        <div style="font-size:0.8rem; margin-bottom:6px;" id="alloc-preview">10% preview: $0.00 sUSD &rarr; 0.00 SLK</div>
+        <button type="button" class="btn" style="margin-top:6px;" onclick="allocateTenPercent()">Allocate 10% Remaining sUSD to SLK</button>
+      </div>
       <div class="balance-card">
         <div class="bal-sub">Total Portfolio Value</div>
         <div class="bal-main" id="total-usd">$0.00</div>
@@ -530,6 +538,14 @@
     lastMarket = mkt;
     updateSelectedChart();
 
+    const tenPct = p.sUSD * 0.1;
+    const netAfterFee = tenPct * 0.997;
+    const estSlk = mkt.slk_usd > 0 ? netAfterFee / mkt.slk_usd : 0;
+    const allocEl = document.getElementById("alloc-preview");
+    if (allocEl) {
+      allocEl.textContent = `10% preview: $${tenPct.toFixed(2)} sUSD ($${(tenPct - netAfterFee).toFixed(2)} fee) -> ~${estSlk.toFixed(2)} SLK`;
+    }
+
     const mRows = document.getElementById("market-rows");
     mRows.innerHTML = `<div class="row"><div><strong>SLK / USD</strong><div style="font-size:0.74rem;color:var(--muted);">Silk Native Coin</div></div><strong style="color:var(--green);">$${mkt.slk_usd.toFixed(4)}</strong></div>
       <div class="row"><div><strong style="color:var(--gold);">SLK / XAU</strong><div style="font-size:0.74rem;color:var(--muted);">Gold ($${mkt.xau_usd.toLocaleString()}/oz)</div></div><strong style="color:var(--gold);">${mkt.slk_per_xau.toLocaleString()} SLK</strong></div>`;
@@ -581,6 +597,22 @@
     const data = await res.json();
     if (!res.ok) return notify(data.detail, true);
     notify(data.status);
+    bootAuthenticatedApp();
+  }
+
+    async function allocateTenPercent() {
+    if (!currentUser || !lastMarket) return;
+    const tenPct = Math.round(currentUser.portfolio.sUSD * 0.1 * 100) / 100;
+    if (tenPct < 0.5) return notify("Keep at least $5.00 sUSD before running a 10% allocation.", true);
+    const netUsd = Math.round(tenPct * 0.997 * 100) / 100;
+    const res = await fetch("/market/order", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ pair: "SLK/USD", side: "BUY", usd_amount: netUsd }),
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail, true);
+    notify(`Allocated $${tenPct.toFixed(2)} sUSD (0.3% fee: $${(tenPct - netUsd).toFixed(2)}) -> ${data.quantity} SLK`);
     bootAuthenticatedApp();
   }
 
