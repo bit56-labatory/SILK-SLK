@@ -462,3 +462,14 @@ def get_quarantined_transactions():
     cur.execute("SELECT * FROM quarantine_audit ORDER BY id DESC LIMIT 50;")
     rows = [dict(row) for row in cur.fetchall()]
     return {"count": len(rows), "records": rows}
+
+from proofs import build_account_merkle_proof, verify_account_proof
+
+@app.get("/proofs/account/{address}")
+def get_account_merkle_proof(address: str):
+    try:
+        proof = build_account_merkle_proof(dict(node.balances), address)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Address not found in ledger state.")
+    proof["verified"] = verify_account_proof(proof)
+    return proof

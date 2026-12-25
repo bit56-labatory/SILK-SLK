@@ -58,7 +58,12 @@ def run_smoke_test():
         assert bad.status_code == 401, bad.text
     locked = client.post("/auth/login", json={"handle": handle, "passphrase": new_pw})
     assert locked.status_code == 429, locked.text
+    proof = client.get(f"/proofs/account/{me.json()['address']}")
+    assert proof.status_code == 200 and proof.json()["verified"] is True, proof.text
+
     print(f"PASS: register, login, 0% sUSD pay, 0.3% SLK swap, quiz, and AI quarantine verified for {handle}")
 
 if __name__ == "__main__":
     run_smoke_test()
+
+ 

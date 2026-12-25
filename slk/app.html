@@ -64,6 +64,7 @@
       <label>Keystore Passphrase</label>
       <input id="login-pass" type="password" value="strong-pass-2026!" />
       <button type="button" class="btn" onclick="handleLogin()">Unlock &amp; Sign In</button>
+      <button type="button" class="silk-pill-btn" id="passkey-login-btn" style="width:100%; margin-top:8px; display:none;" onclick="unlockWithDevicePasskey()">Unlock Saved Session With Device Passkey</button>  
     </div>
 
     <div class="card">
@@ -152,6 +153,7 @@
                 <label>New Passphrase (min 8 chars)</label>
                 <input id="rot-new" type="password" placeholder="New passphrase" />
                 <button type="button" class="btn" style="margin-top:10px;" onclick="rotatePassphrase()">Update Passphrase</button>
+                <button type="button" class="btn" style="margin-top:8px;" onclick="enableDevicePasskey()">Enable Face ID / Device Passkey</button>
             </div>
         </div>
 
@@ -497,6 +499,57 @@
     notify(`Keystore re-encrypted for ${data.label} (address unchanged).`);
   }
 
+  if (window.PublicKeyCredential && localStorage.getItem("silk-passkey-id") && localStorage.getItem("silk-token")) {
+    const pkBtn = document.getElementById("passkey-login-btn");
+    if (pkBtn) pkBtn.style.display = "block";
+  }
+
+  async function enableDevicePasskey() {
+    if (!window.PublicKeyCredential || !sessionToken) {
+      return notify("Device passkeys require HTTPS or localhost on a supported device.", true);
+    }
+    try {
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const userId = new TextEncoder().encode(currentUser?.address || "silk-user");
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: "Silk" },
+          user: { id: userId, name: currentUser?.label || "silk-user", displayName: currentUser?.label || "Silk User" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+          timeout: 60000,
+        },
+      });
+      const rawId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+      localStorage.setItem("silk-passkey-id", rawId);
+      notify("Device passkey enabled for quick session unlock.");
+    } catch (_) {
+      notify("Passkey setup cancelled or unavailable on this browser.", true);
+    }
+  }
+
+  async function unlockWithDevicePasskey() {
+    const rawId = localStorage.getItem("silk-passkey-id");
+    if (!window.PublicKeyCredential || !rawId || !sessionToken) {
+      return notify("Sign in with your passphrase first to enable passkey unlock.", true);
+    }
+    try {
+      const idBytes = Uint8Array.from(atob(rawId), (c) => c.charCodeAt(0));
+      await navigator.credentials.get({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          allowCredentials: [{ type: "public-key", id: idBytes }],
+          userVerification: "required",
+          timeout: 60000,
+        },
+      });
+      bootAuthenticatedApp();
+    } catch (_) {
+      notify("Device verification cancelled.", true);
+    }
+  }
+ 
 
   async function loadQuizzes() {
     const qMap = await (await fetch("/academy/quizzes")).json();
