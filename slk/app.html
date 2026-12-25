@@ -145,6 +145,15 @@
           <h3 style="margin:0;">Activity History</h3>
           <button type="button" class="silk-pill-btn" onclick="exportActivityCSV()">Export CSV</button>
         </div>
+            <div class="card">
+                <h3>Security &mdash; Rotate Keystore Passphrase</h3>
+                <label>Current Passphrase</label>
+                <input id="rot-current" type="password" placeholder="Current passphrase" />
+                <label>New Passphrase (min 8 chars)</label>
+                <input id="rot-new" type="password" placeholder="New passphrase" />
+                <button type="button" class="btn" style="margin-top:10px;" onclick="rotatePassphrase()">Update Passphrase</button>
+            </div>
+        </div>
 
         <div id="activity-list" style="color:var(--muted); font-size:0.82rem;">No activity yet.</div>
       </div>
@@ -455,6 +464,39 @@
     document.getElementById("qr-addr").textContent = currentUser.address;
     panel.style.display = "block";
   }
+
+    async function fetchWithWakeNotice(url, opts) {
+    const wakeTimer = setTimeout(() => {
+      notify("Waking Silk node on Render (cold start can take ~20-30s)...");
+    }, 3500);
+    try {
+      return await fetch(url, opts);
+    } catch (err) {
+      notify("Network timeout reaching Silk node. Tap again to retry.", true);
+      throw err;
+    } finally {
+      clearTimeout(wakeTimer);
+    }
+  }
+
+  async function rotatePassphrase() {
+    const current_passphrase = document.getElementById("rot-current").value;
+    const new_passphrase = document.getElementById("rot-new").value;
+    if (!current_passphrase || new_passphrase.length < 8) {
+      return notify("Enter your current passphrase and a new passphrase (8+ chars).", true);
+    }
+    const res = await fetchWithWakeNotice("/auth/rotate-passphrase", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ current_passphrase, new_passphrase }),
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail || "Passphrase update failed.", true);
+    document.getElementById("rot-current").value = "";
+    document.getElementById("rot-new").value = "";
+    notify(`Keystore re-encrypted for ${data.label} (address unchanged).`);
+  }
+
 
   async function loadQuizzes() {
     const qMap = await (await fetch("/academy/quizzes")).json();

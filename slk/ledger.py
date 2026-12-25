@@ -3,6 +3,8 @@ import sqlite3
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+from slk.db_adapter import connect_ledger_db
+from slk.keygen_validators import BASE_DIR
 from wallet import USLK_PER_SLK, sha3_256_hex
 from sentinel import SilkTransaction, AIMempoolSentinel
 
@@ -15,7 +17,9 @@ class SilkLedgerNode:
         self.chain_id = genesis["chain_id"]
         self.db_path = db_path or (Path(__file__).resolve().parent / "silk_ledger.db")
 
-        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        from db_adapter import connect_ledger_db
+        conn, db_dialect = connect_ledger_db(str(BASE_DIR / "silk_ledger.db"))
+
         self.conn.row_factory = sqlite3.Row
         self._configure_hardened_db()
 
