@@ -81,11 +81,14 @@ class CompatConnection:
         return self._conn.rollback()
 
     def __enter__(self):
-        self._conn.__enter__()
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        return self._conn.__exit__(exc_type, exc, tb)
+        if exc_type is None:
+            self._conn.commit()
+        else:
+            self._conn.rollback()
+        return False
 
 
 def connect_ledger_db(sqlite_path: str) -> Tuple[CompatConnection, str]:
