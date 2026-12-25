@@ -1,0 +1,94 @@
+databases:
+  - name: silk-testnet-db
+    databaseName: silk_ledger
+    user: silk_node
+    plan: free
+
+services:
+  - type: web
+    name: silk-validator-01
+    runtime: python
+    rootDir: slk
+    buildCommand: pip install -r ../requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: silk-testnet-db
+          property: connectionString
+      - key: SILK_SESSION_SECRET
+        generateValue: true
+      - key: SILK_P2P_SECRET
+        sync: false
+      - key: SILK_VALIDATOR_MONIKER
+        value: silk-testnet-validator-01
+      - key: SILK_VALIDATOR_ADDRESS
+        sync: false
+      - key: SILK_PEER_URLS
+        sync: false
+
+  - type: web
+    name: silk-validator-02
+    runtime: python
+    rootDir: slk
+    buildCommand: pip install -r ../requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: silk-testnet-db
+          property: connectionString
+      - key: SILK_SESSION_SECRET
+        generateValue: true
+      - key: SILK_P2P_SECRET
+        sync: false
+      - key: SILK_VALIDATOR_MONIKER
+        value: silk-testnet-validator-02
+      - key: SILK_VALIDATOR_ADDRESS
+        sync: false
+      - key: SILK_PEER_URLS
+        sync: false
+
+  - type: web
+    name: silk-validator-03
+    runtime: python
+    rootDir: slk
+    buildCommand: pip install -r ../requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: silk-testnet-db
+          property: connectionString
+      - key: SILK_SESSION_SECRET
+        generateValue: true
+      - key: SILK_P2P_SECRET
+        sync: false
+      - key: SILK_VALIDATOR_MONIKER
+        value: silk-testnet-validator-03
+      - key: SILK_VALIDATOR_ADDRESS
+        sync: false
+      - key: SILK_PEER_URLS
+        sync: false
+
+  - type: web
+    name: silk-validator-04
+    runtime: python
+    rootDir: slk
+    buildCommand: pip install -r ../requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: silk-testnet-db
+          property: connectionString
+      - key: SILK_SESSION_SECRET
+        generateValue: true
+      - key: SILK_P2P_SECRET
+        sync: false
+      - key: SILK_VALIDATOR_MONIKER
+        value: silk-testnet-validator-04
+      - key: SILK_VALIDATOR_ADDRESS
+        sync: false
+      - key: SILK_PEER_URLS
+        sync: false
