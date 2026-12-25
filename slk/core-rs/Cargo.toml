@@ -1,7 +1,9 @@
 [package]
 name = "silk-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 [dependencies]
+ed25519-dalek = "2.1"
+ml-dsa = "0.1.0-rc.0"
 sha3 = "0.10"
