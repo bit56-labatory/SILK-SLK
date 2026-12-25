@@ -4,7 +4,7 @@ from typing import Any, Iterable, Tuple
 
 
 class CompatCursor:
-    """Translates SQLite '?' placeholders, PRAGMAs, and datetime('now') for PostgreSQL."""
+    """Translates SQLite '?' placeholders, PRAGMAs, comments, and datetime('now') for PostgreSQL."""
 
     def __init__(self, raw_cursor: Any, dialect: str):
         self._cur = raw_cursor
@@ -12,12 +12,20 @@ class CompatCursor:
 
     def execute(self, sql: str, params: Iterable[Any] = ()):
         if self._dialect == "postgres":
-            stripped = sql.strip()
+            lines = [
+                ln for ln in sql.splitlines()
+                if ln.strip() and not ln.strip().startswith("--")
+            ]
+            stripped = "\n".join(lines).strip()
+            if not stripped:
+                return self
             upper = stripped.upper()
             if upper.startswith("PRAGMA"):
                 return self
             if upper.startswith("BEGIN IMMEDIATE"):
                 sql = "BEGIN"
+            else:
+                sql = stripped
             sql = sql.replace("datetime('now')", "CURRENT_TIMESTAMP")
             sql = sql.replace(
                 "INTEGER PRIMARY KEY AUTOINCREMENT",
