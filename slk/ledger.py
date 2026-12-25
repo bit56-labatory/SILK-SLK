@@ -16,13 +16,9 @@ class SilkLedgerNode:
         self.genesis = genesis
         self.chain_id = genesis["chain_id"]
         self.db_path = db_path or (Path(__file__).resolve().parent / "silk_ledger.db")
-
-        from db_adapter import connect_ledger_db
-        conn, db_dialect = connect_ledger_db(str(BASE_DIR / "silk_ledger.db"))
-
+        self.conn, self.db_dialect = connect_ledger_db(str(BASE_DIR / "silk_ledger.db"))
         self.conn.row_factory = sqlite3.Row
         self._configure_hardened_db()
-
         self.balances: Dict[str, int] = {}
         self.nonces: Dict[str, int] = {}
         self.mempool: List[SilkTransaction] = []
