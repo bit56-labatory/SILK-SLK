@@ -141,7 +141,11 @@
       </div>
 
       <div class="card">
-        <h3>Recent Activity</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h3 style="margin:0;">Activity History</h3>
+          <button type="button" class="silk-pill-btn" onclick="exportActivityCSV()">Export CSV</button>
+        </div>
+
         <div id="activity-list" style="color:var(--muted); font-size:0.82rem;">No activity yet.</div>
       </div>
     </div>
@@ -564,10 +568,13 @@
     });
 
     const act = await (await fetch(`/activity/${currentUser.address}`)).json();
+    window.lastActivityRows = act.records || [];
     const list = document.getElementById("activity-list");
-    list.innerHTML = act.records.length === 0
+    list.innerHTML = window.lastActivityRows.length === 0
       ? "No activity yet. Send a payment, place a trade, or pass an Academy quiz!"
-      : act.records.slice(0, 5).map((r) => `<div class="row"><span>${r.summary}</span><strong>$${Number(r.usd_value).toFixed(2)}</strong></div>`).join("");
+      : window.lastActivityRows
+          .map((r) => `<div class="row"><span><strong>${r.category}</strong> &middot; ${r.summary}<div style="font-size:0.7rem;color:var(--muted);">${r.timestamp}</div></span><strong>$${Number(r.usd_value).toFixed(2)}</strong></div>`)
+          .join("");
   }
 
   async function simulateCardTap() {
@@ -585,19 +592,43 @@
   }
 
   async function sendPayment() {
+    const recSel = document.getElementById("pay-recipient");
+    const addr = recSel.value;
+    const label = recSel.options[recSel.selectedIndex]?.text || addr;
+    const amt = parseFloat(document.getElementById("pay-amount").value);
+    const note = document.getElementById("pay-note").value;
+    if (!addr || Number.isNaN(amt) || amt <= 0) {
+      return notify("Select a recipient and enter an amount above $0.00.", true);
+    }
+    const ok = window.confirm(
+      `Confirm Silk Pay transfer (0% sUSD fee)\n\nRecipient: ${label}\nAddress: ${addr}\nAmount: $${amt.toFixed(2)} sUSD\nNote: ${note}`
+    );
+    if (!ok) return;
     const res = await fetch("/app/pay-susd", {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({
-        recipient_address: document.getElementById("pay-recipient").value,
-        usd_amount: parseFloat(document.getElementById("pay-amount").value),
-        note: document.getElementById("pay-note").value
-      })
+      body: JSON.stringify({ recipient_address: addr, usd_amount: amt, note }),
     });
     const data = await res.json();
     if (!res.ok) return notify(data.detail, true);
     notify(data.status);
     bootAuthenticatedApp();
+  }
+
+  function exportActivityCSV() {
+    const rows = window.lastActivityRows || [];
+    if (rows.length === 0) return notify("No activity rows to export yet.", true);
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [
+      "timestamp,category,summary,usd_value",
+      ...rows.map((r) => [r.timestamp, r.category, r.summary, Number(r.usd_value).toFixed(2)].map(esc).join(",")),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `silk-activity-${currentUser?.label || "account"}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   async function allocateTenPercent() {

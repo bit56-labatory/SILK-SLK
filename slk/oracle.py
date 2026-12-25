@@ -109,6 +109,16 @@ class SilkLiquidityEngine:
                     fetched += 1
                 except Exception:
                     continue
+        try:
+            fx_host = ".".join(["api", "frankfurter", "dev"])
+            fx_url = urlunsplit(("https", fx_host, "/v1/latest", "base=GBP&symbols=USD", ""))
+            fx_req = urllib.request.Request(fx_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(fx_req, timeout=3) as fx_resp:
+                fx_rate = float(json.loads(fx_resp.read().decode("utf-8"))["rates"]["USD"])
+            if 0.5 < fx_rate < 3.0:
+                self.gbp_usd_rate = round(fx_rate, 4)
+        except Exception:
+            pass
 
         if fetched > 0:
             self.last_feed_fetch = now
