@@ -8,6 +8,7 @@ services:
   - type: web
     name: silk-validator-01
     runtime: python
+    plan: free
     rootDir: slk
     buildCommand: pip install -r ../requirements.txt
     startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
@@ -30,6 +31,7 @@ services:
   - type: web
     name: silk-validator-02
     runtime: python
+    plan: free
     rootDir: slk
     buildCommand: pip install -r ../requirements.txt
     startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
@@ -52,6 +54,7 @@ services:
   - type: web
     name: silk-validator-03
     runtime: python
+    plan: free
     rootDir: slk
     buildCommand: pip install -r ../requirements.txt
     startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
@@ -74,6 +77,7 @@ services:
   - type: web
     name: silk-validator-04
     runtime: python
+    plan: free
     rootDir: slk
     buildCommand: pip install -r ../requirements.txt
     startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
