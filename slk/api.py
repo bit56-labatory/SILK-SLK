@@ -473,3 +473,128 @@ def get_account_merkle_proof(address: str):
         raise HTTPException(status_code=404, detail="Address not found in ledger state.")
     proof["verified"] = verify_account_proof(proof)
     return proof
+
+import hmac
+import os
+from typing import Optional
+from bft_gossip import BFTVote, SilkBFTGossipNode, max_byzantine_faults, quorum_threshold
+
+_GENESIS_VALIDATORS = GENESIS_CFG.get("validators", [])
+_NODE_MONIKER = os.environ.get(
+    "SILK_VALIDATOR_MONIKER",
+    _GENESIS_VALIDATORS[0]["moniker"] if _GENESIS_VALIDATORS else "silk-testnet-validator-01",
+)
+_NODE_VAL_ADDR = os.environ.get(
+    "SILK_VALIDATOR_ADDRESS",
+    _GENESIS_VALIDATORS[0]["address"] if _GENESIS_VALIDATORS else "",
+)
+_PEER_URLS = [
+    u.strip().rstrip("/")
+    for u in os.environ.get("SILK_PEER_URLS", "").split(",")
+    if u.strip()
+]
+_P2P_SHARED_SECRET = os.environ.get("SILK_P2P_SECRET", "").strip()
+
+gossip_node = SilkBFTGossipNode(
+    moniker=_NODE_MONIKER,
+    validator_address=_NODE_VAL_ADDR,
+    validators=_GENESIS_VALIDATORS,
+    peer_urls=_PEER_URLS,
+)
+_SEEN_GOSSIP_HASHES = set()
+
+
+def _verify_p2p_secret(x_silk_p2p_secret: str):
+    if _P2P_SHARED_SECRET and not hmac.compare_digest(x_silk_p2p_secret, _P2P_SHARED_SECRET):
+        raise HTTPException(status_code=401, detail="Invalid P2P shared secret.")
+
+
+class P2PBlockPayload(BaseModel):
+    height: int
+    block_hash: str
+    state_root: str
+    prev_hash: Optional[str] = None
+    tx_count: int = 0
+    proposer: Optional[str] = None
+
+
+class P2PVotePayload(BaseModel):
+    height: int
+    block_hash: str
+    validator_address: str
+    voting_power: int
+    signature: str
+
+
+@app.post("/p2p/block")
+def receive_p2p_block(
+    payload: P2PBlockPayload,
+    x_silk_p2p_secret: str = Header(default=""),
+):
+    _verify_p2p_secret(x_silk_p2p_secret)
+    if payload.height < 0 or not payload.block_hash:
+        raise HTTPException(status_code=400, detail="Invalid block height or block_hash.")
+
+    if payload.block_hash in _SEEN_GOSSIP_HASHES:
+        return {
+            "status": "duplicate_ignored",
+            "moniker": gossip_node.moniker,
+            "height": payload.height,
+            "block_hash": payload.block_hash,
+        }
+
+    _SEEN_GOSSIP_HASHES.add(payload.block_hash)
+    finalized = False
+    if _NODE_VAL_ADDR and _P2P_SHARED_SECRET:
+        vote = gossip_node.sign_prevote(payload.height, payload.block_hash, _P2P_SHARED_SECRET)
+        finalized = gossip_node.record_vote(vote)
+
+    return {
+        "status": "accepted",
+        "moniker": gossip_node.moniker,
+        "height": payload.height,
+        "block_hash": payload.block_hash,
+        "finalized": finalized,
+    }
+
+
+@app.post("/p2p/vote")
+def receive_p2p_vote(
+    payload: P2PVotePayload,
+    x_silk_p2p_secret: str = Header(default=""),
+):
+    _verify_p2p_secret(x_silk_p2p_secret)
+    vote = BFTVote(
+        height=payload.height,
+        block_hash=payload.block_hash,
+        validator_address=payload.validator_address,
+        voting_power=payload.voting_power,
+        signature=payload.signature,
+    )
+    try:
+        finalized = gossip_node.record_vote(vote)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return {
+        "status": "vote_recorded",
+        "height": vote.height,
+        "block_hash": vote.block_hash,
+        "finalized": finalized,
+    }
+
+
+@app.get("/p2p/status")
+def get_p2p_status():
+    return {
+        "moniker": gossip_node.moniker,
+        "validator_address": gossip_node.validator_address,
+        "validator_count": len(gossip_node.validators),
+        "max_faulty_f": max_byzantine_faults(len(gossip_node.validators)),
+        "total_power": gossip_node.total_power,
+        "quorum_power": quorum_threshold(gossip_node.total_power),
+        "peer_count": len(gossip_node.peer_urls),
+        "seen_blocks": len(_SEEN_GOSSIP_HASHES),
+        "finalized_heights": gossip_node.finalized_heights,
+    }
