@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from db_adapter import connect_ledger_db
-from slk.keygen_validators import BASE_DIR
+from keygen_validators import BASE_DIR
 from wallet import USLK_PER_SLK, sha3_256_hex
 from sentinel import SilkTransaction, AIMempoolSentinel
 
