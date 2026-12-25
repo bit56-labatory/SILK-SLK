@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
 
 use ed25519_dalek::{Signature as EdSignature, Verifier as EdVerifier, VerifyingKey as EdVerifyingKey};
-use ml_dsa::{EncodedVerifyingKey, MlDsa65, Signature as MlSignature, VerifyingKey as MlVerifyingKey};
+use ml_dsa::{
+    signature::Verifier as _, EncodedVerifyingKey, MlDsa65, Signature as MlSignature,
+    VerifyingKey as MlVerifyingKey,
+};
 use sha3::{Digest, Sha3_256};
 
 pub const USLK_PER_SLK: u128 = 100_000_000;
