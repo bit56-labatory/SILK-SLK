@@ -3,14 +3,14 @@ import sqlite3
 import time
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Any, Dict, List
 from urllib.parse import urlunsplit
 
 @dataclass
 class SilkLiquidityEngine:
     """Live Multi-Crypto + Gold (XAU) Price Oracle & SLK/XAU AMM Pool."""
 
-    conn: sqlite3.Connection
+    conn: Any
     slk_reserve: float = 1_000_000.0
     xau_reserve_oz: float = 188.679245
     xau_usd_price: float = 2_650.00

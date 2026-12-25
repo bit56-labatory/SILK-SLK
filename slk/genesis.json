@@ -1,6 +1,6 @@
 {
-  "genesis_time": "2027-01-01T00:00:00Z",
-  "chain_id": "silk-mainnet-1",
+  "genesis_time": "2026-12-25T10:06:08Z",
+  "chain_id": "silk-testnet-1",
   "protocol_version": "1.0.0-alpha",
   "native_currency": {
     "name": "Silk",
@@ -60,6 +60,40 @@
       "power": "1000000",
       "pub_key_ed25519": "<BASE64_ED25519_PUBKEY>",
       "pub_key_mldsa65": "<BASE64_MLDSA65_PUBKEY>"
+    }
+  ],
+  "validators": [
+    {
+      "moniker": "silk-testnet-validator-01",
+      "address": "silk170f37e4f409d5de0fac221b918f5f5549206623c",
+      "jurisdiction": "US",
+      "power": "1000000",
+      "pub_key_ed25519": "YTY3ODBkNTRiYjY5Y2YwNmNjNDY5MGViNWJiY2Q1MzFkODAxYWJmYzQ3MGExNGRmNzFhM2Y5Mzc0NWYwYzcyMA==",
+      "pub_key_mldsa65": "MjRiMWY5OGM5Mjc0ZWJjNGVlNzQ4YTA4ZDM3YmExY2RhZDJiMzk1MmNiYmU3ZmJjZTkyNTViZDUzNzc2NzFjOQ=="
+    },
+    {
+      "moniker": "silk-testnet-validator-02",
+      "address": "silk15fcb3f194532568fae4d5f6c87762d6086f2a80f",
+      "jurisdiction": "US",
+      "power": "1000000",
+      "pub_key_ed25519": "OTYyYzZhZTgxMzYzMTk3MjIxMDhjZThjYjkxZjFiNGZhZWRkNDU3NzM3OGE1ZTJiNzM2MWNlNGE2ZDQxOWM3Zg==",
+      "pub_key_mldsa65": "NGVlNGI2ZjYwMWY5NGVhZDVlMTI3YzVlMjRmNTVhM2ZkNWNiNDJhOTgxYWI5ZWFlYWRmOTVkNzUxNDc2ZjA4Yg=="
+    },
+    {
+      "moniker": "silk-testnet-validator-03",
+      "address": "silk1fed71039054b0b63b06e8a8f6e9b5e68f30a5a33",
+      "jurisdiction": "US",
+      "power": "1000000",
+      "pub_key_ed25519": "OTQyNDA0YTQ5Yzk0ZmZhMWQ5NzEwZTUzMDVmODBjMjZmYjk3YTFjOTA2N2Y0YTQ3NjdiZGI2OTlmM2U5NTRhMw==",
+      "pub_key_mldsa65": "NDhmMGE0YWJhZGMyOWIzM2QyNTU4YzQyNTA3ODk0MDg3MWZjYzU1MWMwZjA3MTYxZjk0ZTUyYmJiZTk5MWYxOA=="
+    },
+    {
+      "moniker": "silk-testnet-validator-04",
+      "address": "silk1dfc842a93cf994791d854658f7ea843dcaeef755",
+      "jurisdiction": "US",
+      "power": "1000000",
+      "pub_key_ed25519": "YTkwYTQ2NmEzYzNmNmU0NTRmM2FkNTJmMjE0YWQ3NjZkNzk1YjA3M2ViNTkzOTBkMTFmZThiYTg5YTBmMmRiMw==",
+      "pub_key_mldsa65": "MDMzOTMzOWViNjFlY2E3OTQzODg3YTdkYjkzOWZiZDgzMjc1MTlmYTg5Y2E4MGMzOGQ1YTIwOWI0YmJmODdkYw=="
     }
   ]
 }
