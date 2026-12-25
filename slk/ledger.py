@@ -34,7 +34,7 @@ class SilkLedgerNode:
         cur.execute("PRAGMA journal_mode = WAL;")
         cur.execute("PRAGMA synchronous = FULL;")
         cur.execute("PRAGMA foreign_keys = ON;")
-        cur.executescript(
+        self.conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS accounts (
                 address TEXT PRIMARY KEY,

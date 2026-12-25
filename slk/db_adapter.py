@@ -40,6 +40,11 @@ class CompatConnection:
             return self._conn.executescript(script)
         for stmt in [s.strip() for s in script.split(";") if s.strip()]:
             self.execute(stmt)
+    def commit(self):
+        return self._conn.commit()
+
+    def rollback(self):
+        return self._conn.rollback()
 
     def __enter__(self):
         self._conn.__enter__()
