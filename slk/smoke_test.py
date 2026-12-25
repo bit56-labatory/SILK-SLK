@@ -45,6 +45,19 @@ def run_smoke_test():
         },
     )
     assert atk.status_code == 200 and "QUARANTINED" in atk.json()["status"], atk.text
+    new_pw = "rotated-pass-2027!"
+    rot = client.post(
+        "/auth/rotate-passphrase",
+        headers=headers,
+        json={"current_passphrase": pw, "new_passphrase": new_pw},
+    )
+    assert rot.status_code == 200 and rot.json()["address"] == me.json()["address"], rot.text
+
+    for _ in range(5):
+        bad = client.post("/auth/login", json={"handle": handle, "passphrase": "wrong-password"})
+        assert bad.status_code == 401, bad.text
+    locked = client.post("/auth/login", json={"handle": handle, "passphrase": new_pw})
+    assert locked.status_code == 429, locked.text
     print(f"PASS: register, login, 0% sUSD pay, 0.3% SLK swap, quiz, and AI quarantine verified for {handle}")
 
 if __name__ == "__main__":

@@ -169,18 +169,67 @@ def auth_register(req: AuthRegisterRequest):
     token = _issue_session_token(wallet.label, wallet.address)
     return {"token": token, "label": wallet.label, "address": wallet.address, "kyc_tier": wallet.kyc_tier}
 
+class LoginRequest(BaseModel):
+    handle: str
+    passphrase: str
+
 @app.post("/auth/login")
-def auth_login(req: AuthLoginRequest):
-    clean_label = req.handle.strip().replace(" ", "_")
-    ks_path = KEYSTORE_DIR / f"{clean_label.lower()}.keystore.json"
+def login(req: LoginRequest):
+    _check_login_throttle(req.handle)
+    ks_path = KEYSTORE_DIR / f"{req.handle}.keystore.json"
     if not ks_path.exists():
-        raise HTTPException(status_code=404, detail="Account not found. Create an account first.")
+        _record_login_failure(req.handle)
+        raise HTTPException(status_code=401, detail="Invalid handle or passphrase.")
     try:
         wallet = HybridPQCWallet.load_keystore(ks_path, req.passphrase)
-    except ValueError:
-        raise HTTPException(status_code=401, detail="Invalid passphrase—keystore decryption rejected.")
+    except Exception:
+        _record_login_failure(req.handle)
+        raise HTTPException(status_code=401, detail="Invalid handle or passphrase.")
+    _clear_login_failures(req.handle)
     token = _issue_session_token(wallet.label, wallet.address)
-    return {"token": token, "label": wallet.label, "address": wallet.address, "kyc_tier": wallet.kyc_tier}
+    return {
+        "token": token,
+        "label": wallet.label,
+        "address": wallet.address,
+        "kyc_tier": wallet.kyc_tier,
+    }
+
+import time as _time
+from collections import defaultdict, deque
+
+_FAILED_LOGINS = defaultdict(deque)
+_MAX_LOGIN_ATTEMPTS = 5
+_LOCKOUT_WINDOW_SEC = 60.0
+
+def _check_login_throttle(handle: str):
+    now = _time.time()
+    q = _FAILED_LOGINS[handle.lower()]
+    while q and (now - q[0]) > _LOCKOUT_WINDOW_SEC:
+        q.popleft()
+    if len(q) >= _MAX_LOGIN_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="Too many failed login attempts. Wait 60 seconds and try again.")
+
+def _record_login_failure(handle: str):
+    _FAILED_LOGINS[handle.lower()].append(_time.time())
+
+def _clear_login_failures(handle: str):
+    _FAILED_LOGINS.pop(handle.lower(), None)
+
+class RotatePassphraseRequest(BaseModel):
+    current_passphrase: str
+    new_passphrase: str
+
+@app.post("/auth/rotate-passphrase")
+def rotate_passphrase(req: RotatePassphraseRequest, authorization: str = Header(default="")):
+    if len(req.new_passphrase) < 8:
+        raise HTTPException(status_code=400, detail="New passphrase must be at least 8 characters.")
+    label, address = _verify_session_token(authorization)
+    try:
+        wallet = HybridPQCWallet.load_keystore(KEYSTORE_DIR / f"{label}.keystore.json", req.current_passphrase)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Current passphrase is incorrect.")
+    wallet.save_keystore(KEYSTORE_DIR, req.new_passphrase)
+    return {"status": "Passphrase rotated", "label": label, "address": address}
 
 @app.get("/auth/me")
 def auth_me(authorization: Optional[str] = Header(None)):
