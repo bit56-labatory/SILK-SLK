@@ -1,8 +1,20 @@
+from decimal import Decimal
 import os
 import re
 import sqlite3
 from typing import Any, Iterable, Tuple
 
+def _normalize_row(row: Any) -> Any:
+    """Converts integral PostgreSQL Decimal values back to Python int to match SQLite."""
+    if row is None or not isinstance(row, dict):
+        return row
+    out = {}
+    for k, v in row.items():
+        if isinstance(v, Decimal) and v == v.to_integral_value():
+            out[k] = int(v)
+        else:
+            out[k] = v
+    return out
 
 class CompatCursor:
     """Translates SQLite syntax, PRAGMAs, comments, and wide integer types for PostgreSQL."""
@@ -49,11 +61,12 @@ class CompatCursor:
         return self._cur.execute(sql, tuple(params))
 
     def fetchone(self):
-        return self._cur.fetchone()
+        row = self._cur.fetchone()
+        return _normalize_row(row) if self._dialect == "postgres" else row
 
     def fetchall(self):
-        return self._cur.fetchall()
-
+        rows = self._cur.fetchall()
+        return [_normalize_row(r) for r in rows] if self._dialect == "postgres" else rows
 
 class CompatConnection:
     def __init__(self, raw_conn: Any, dialect: str):
@@ -89,7 +102,6 @@ class CompatConnection:
         else:
             self._conn.rollback()
         return False
-
 
 def connect_ledger_db(sqlite_path: str) -> Tuple[CompatConnection, str]:
     """Uses PostgreSQL when DATABASE_URL is configured; defaults to local SQLite WAL."""
