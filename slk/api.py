@@ -448,7 +448,19 @@ def send_transaction(req: SendPaymentRequest):
 
 @app.post("/blocks/seal")
 def seal_new_block():
-    return node.seal_block()
+    block = node.seal_block()
+    if gossip_node.peer_urls:
+        gossip_node.broadcast_block(
+            {
+                "height": block["height"],
+                "block_hash": block["block_hash"],
+                "state_root": block["state_root"],
+                "prev_hash": block.get("prev_hash"),
+                "tx_count": block.get("tx_count", 0),
+                "proposer": gossip_node.moniker,
+            }
+        )
+    return block
 
 @app.get("/blocks/{height}")
 def get_block(height: int):
