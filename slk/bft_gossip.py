@@ -72,14 +72,15 @@ class SilkBFTGossipNode:
         return False
 
     def broadcast_block(self, block_payload: dict) -> int:
-        delivered = 0
+        from concurrent.futures import ThreadPoolExecutor
+
         raw = json.dumps(block_payload).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         p2p_secret = os.environ.get("SILK_P2P_SECRET", "").strip()
         if p2p_secret:
             headers["X-Silk-P2P-Secret"] = p2p_secret
 
-        for peer in self.peer_urls:
+        def _send(peer: str) -> int:
             try:
                 req = urllib.request.Request(
                     f"{peer.rstrip('/')}/p2p/block",
@@ -87,12 +88,16 @@ class SilkBFTGossipNode:
                     headers=headers,
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=3) as resp:
-                    if 200 <= resp.status < 300:
-                        delivered += 1
-            except Exception:
-                continue
-        return delivered
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    return 1 if 200 <= resp.status < 300 else 0
+            except Exception as exc:
+                print(f"[P2P] broadcast to {peer} failed: {exc}")
+                return 0
+
+        if not self.peer_urls:
+            return 0
+        with ThreadPoolExecutor(max_workers=len(self.peer_urls)) as pool:
+            return sum(pool.map(_send, self.peer_urls))
 
     def sync_missing_blocks(self, local_height: int) -> List[dict]:
         recovered: List[dict] = []
