@@ -86,7 +86,8 @@
   <div id="app-shell" style="display:none;">
     <div class="tabs">
       <button type="button" class="tab-btn active" onclick="switchTab('pay', this)">Silk Pay</button>
-        <button type="button" class="silk-pill-btn" onclick="switchTab('cash', this)">Deposit / Withdraw</button>
+        <button type="button" class="tab-btn " onclick="switchTab('cash', this)">Deposit / Withdraw</button>
+        
       <button type="button" class="tab-btn" onclick="switchTab('markets', this)">Silk Investments</button>
       <button type="button" class="tab-btn" onclick="switchTab('academy', this)">Academy</button>
     </div>
@@ -145,14 +146,7 @@
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <h3 style="margin:0;">Activity History</h3>
-                <div class="card">
-        <h3>Withdraw sUSD &rarr; Bank USD (1:1 &middot; 0% Fee)</h3>
-        <label>Destination Bank (Sandbox)</label>
-        <input id="wd-bank" type="text" value="Linked Checking •••• 4821 (Sandbox)" />
-        <label>Amount (sUSD)</label>
-        <input id="wd-amount" type="number" min="0.01" step="0.01" placeholder="99.70" />
-        <button type="button" class="btn" style="margin-top:10px;" onclick="withdrawSUSD()">Redeem 1:1 to USD</button>
-      </div>
+                
 
           <button type="button" class="silk-pill-btn" onclick="exportActivityCSV()">Export CSV</button>
         </div>
@@ -238,7 +232,34 @@
       </div>
     </div>
 
-    <div id="tab-academy" class="view">
+    
+      <div id="tab-cash" class="view">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h3 style="margin:0;">Deposit &amp; Withdraw &middot; 1:1 sUSD (0% Fee)</h3>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="cash-mode-dep" class="silk-pill-btn active" onclick="setCashMode('deposit')">Deposit (USD &rarr; sUSD)</button>
+              <button type="button" id="cash-mode-wd" class="silk-pill-btn" onclick="setCashMode('withdraw')">Withdraw (sUSD &rarr; USD)</button>
+            </div>
+          </div>
+
+          <label id="cash-bank-label">Source Bank (Sandbox)</label>
+          <input id="cash-bank" type="text" value="Linked Checking ???? 4821 (Sandbox)" />
+
+          <label id="cash-amt-label">Amount (USD &rarr; sUSD, 1:1)</label>
+          <input id="cash-amount" type="number" min="0.01" step="0.01" placeholder="100.00" />
+
+          <p id="cash-hint" class="muted" style="margin:8px 0 0;">
+            1:1 USD &rarr; sUSD deposit &middot; 0% fee &middot; Sandbox ledger credit.
+          </p>
+
+          <button type="button" id="cash-submit-btn" class="btn" style="margin-top:10px;" onclick="submitCashTransfer()">
+            Deposit 1:1 to sUSD
+          </button>
+        </div>
+      </div>
+
+      <div id="tab-academy" class="view">
       <div class="card">
         <h3>Silk Academy &mdash; Financial Literacy Lab</h3>
         <p style="font-size:0.81rem; color:var(--muted); line-height:1.45; margin-top:0;">
