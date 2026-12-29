@@ -610,3 +610,22 @@ def get_p2p_status():
         "seen_blocks": len(_SEEN_GOSSIP_HASHES),
         "finalized_heights": gossip_node.finalized_heights,
     }
+class WithdrawSUSDRequest(BaseModel):
+    usd_amount: float
+    bank_label: str = "Linked Checking (Sandbox)"
+
+@app.post("/app/withdraw-susd")
+def withdraw_susd_to_bank(req: WithdrawSUSDRequest, authorization: str = Header(default="")):
+    if req.usd_amount <= 0:
+        raise HTTPException(status_code=400, detail="Enter an amount above $0.00.")
+    label, address = _verify_session_token(authorization)
+    amt = round(float(req.usd_amount), 2)
+    bank = (req.bank_label or "Linked Checking (Sandbox)").strip()[:60]
+    node.record_susd_withdrawal(address=address, usd_amount=amt, bank_label=bank)
+    return {
+        "status": f"Redeemed ${amt:.2f} sUSD -> ${amt:.2f} USD to {bank} (1:1, 0% fee, sandbox).",
+        "label": label,
+        "address": address,
+        "fee_usd": 0.0,
+        "payout_usd": amt,
+    }

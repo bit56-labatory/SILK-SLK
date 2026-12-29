@@ -144,6 +144,15 @@
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <h3 style="margin:0;">Activity History</h3>
+                <div class="card">
+        <h3>Withdraw sUSD &rarr; Bank USD (1:1 &middot; 0% Fee)</h3>
+        <label>Destination Bank (Sandbox)</label>
+        <input id="wd-bank" type="text" value="Linked Checking •••• 4821 (Sandbox)" />
+        <label>Amount (sUSD)</label>
+        <input id="wd-amount" type="number" min="0.01" step="0.01" placeholder="99.70" />
+        <button type="button" class="btn" style="margin-top:10px;" onclick="withdrawSUSD()">Redeem 1:1 to USD</button>
+      </div>
+
           <button type="button" class="silk-pill-btn" onclick="exportActivityCSV()">Export CSV</button>
         </div>
             <div class="card">
@@ -725,6 +734,29 @@
     a.click();
     URL.revokeObjectURL(a.href);
   }
+
+    async function withdrawSUSD() {
+    const bank_label = document.getElementById("wd-bank").value.trim();
+    const usd_amount = parseFloat(document.getElementById("wd-amount").value);
+    if (Number.isNaN(usd_amount) || usd_amount <= 0) {
+      return notify("Enter an sUSD amount above $0.00.", true);
+    }
+    const ok = window.confirm(
+      `Confirm 1:1 sUSD -> USD redemption (0% fee · sandbox)\n\nDestination: ${bank_label}\nDebit: $${usd_amount.toFixed(2)} sUSD\nBank Payout: $${usd_amount.toFixed(2)} USD`
+    );
+    if (!ok) return;
+    const res = await fetchWithWakeNotice("/app/withdraw-susd", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ usd_amount, bank_label }),
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.detail || "Withdrawal failed.", true);
+    document.getElementById("wd-amount").value = "";
+    notify(data.status);
+    bootAuthenticatedApp();
+  }
+
 
   async function allocateTenPercent() {
     if (!currentUser || !lastMarket) return;
