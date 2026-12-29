@@ -66,6 +66,8 @@ class SilkLedgerNode:
         self.conn.commit()
 
     def _boot_or_init_ledger(self):
+        if getattr(self.conn, 'dialect', 'sqlite') == 'postgres':
+            self.conn.execute('SELECT pg_advisory_xact_lock(73190421);')
         cur = self.conn.cursor()
         cur.execute("SELECT COUNT(*) AS cnt FROM blocks;")
         block_count = cur.fetchone()["cnt"]
