@@ -330,3 +330,39 @@ class SilkLedgerNode:
 
         return header
 
+    def record_susd_deposit(self, address: str, usd_amount: float, bank_label: str) -> float:
+        amt = round(float(usd_amount), 2)
+        if amt <= 0:
+            raise ValueError("Deposit amount must be above $0.00.")
+        with self.conn:
+            if hasattr(self, "susd_balances"):
+                self.susd_balances[address] = round(float(self.susd_balances.get(address, 0.0)) + amt, 2)
+                new_bal = self.susd_balances[address]
+            else:
+                new_bal = amt
+            self.conn.execute(
+                "INSERT INTO activity_log (address, category, summary, usd_value, timestamp) "
+                "VALUES (?, ?, ?, ?, datetime('now'));",
+                (address, "DEPOSIT", f"1:1 USD -> sUSD from {bank_label} (0% fee, sandbox)", amt),
+            )
+        return new_bal
+
+    def record_susd_withdrawal(self, address: str, usd_amount: float, bank_label: str) -> float:
+        amt = round(float(usd_amount), 2)
+        if amt <= 0:
+            raise ValueError("Withdrawal amount must be above $0.00.")
+        with self.conn:
+            if hasattr(self, "susd_balances"):
+                cur_bal = round(float(self.susd_balances.get(address, 0.0)), 2)
+                if cur_bal < amt:
+                    raise ValueError(f"Insufficient sUSD balance (${cur_bal:.2f} available).")
+                self.susd_balances[address] = round(cur_bal - amt, 2)
+                new_bal = self.susd_balances[address]
+            else:
+                new_bal = 0.0
+            self.conn.execute(
+                "INSERT INTO activity_log (address, category, summary, usd_value, timestamp) "
+                "VALUES (?, ?, ?, ?, datetime('now'));",
+                (address, "WITHDRAW", f"1:1 sUSD -> USD to {bank_label} (0% fee, sandbox)", amt),
+            )
+        return new_bal

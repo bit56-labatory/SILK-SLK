@@ -791,6 +791,41 @@
 
   loadQuizzes();
   if (sessionToken) bootAuthenticatedApp();
-</script>
+
+    let cashMode = "deposit";
+    function setCashMode(mode) {
+      cashMode = mode === "withdraw" ? "withdraw" : "deposit";
+      const isDep = cashMode === "deposit";
+      document.getElementById("cash-mode-dep").classList.toggle("active", isDep);
+      document.getElementById("cash-mode-wd").classList.toggle("active", !isDep);
+      document.getElementById("cash-bank-label").textContent = isDep ? "Source Bank (Sandbox)" : "Destination Bank (Sandbox)";
+      document.getElementById("cash-amt-label").textContent = isDep ? "Amount (USD ? sUSD, 1:1)" : "Amount (sUSD ? USD, 1:1)";
+      document.getElementById("cash-hint").textContent = isDep
+        ? "1:1 USD ? sUSD deposit ? 0% fee ? Sandbox ledger credit."
+        : "1:1 sUSD ? USD redemption ? 0% fee ? Swap SLK to sUSD in Market first (0.3% fee).";
+      document.getElementById("cash-submit-btn").textContent = isDep ? "Deposit 1:1 to sUSD" : "Withdraw 1:1 to USD";
+    }
+    async function submitCashTransfer() {
+      const bank_label = document.getElementById("cash-bank").value.trim();
+      const usd_amount = parseFloat(document.getElementById("cash-amount").value);
+      if (Number.isNaN(usd_amount) || usd_amount <= 0) return notify("Enter an amount above $0.00.", true);
+      const isDep = cashMode === "deposit";
+      const msg = isDep
+        ? `Confirm 1:1 USD -> sUSD deposit (0% fee ? sandbox)\n\nSource: ${bank_label}\nCredit: $${usd_amount.toFixed(2)} sUSD`
+        : `Confirm 1:1 sUSD -> USD withdrawal (0% fee ? sandbox)\n\nDestination: ${bank_label}\nDebit: $${usd_amount.toFixed(2)} sUSD\nPayout: $${usd_amount.toFixed(2)} USD`;
+      if (!window.confirm(msg)) return;
+      const res = await fetchWithWakeNotice(isDep ? "/app/deposit-susd" : "/app/withdraw-susd", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ usd_amount, bank_label }),
+      });
+      const data = await res.json();
+      if (!res.ok) return notify(data.detail || "Transfer failed.", true);
+      document.getElementById("cash-amount").value = "";
+      notify(data.status);
+      bootAuthenticatedApp();
+    }
+
+  </script>
 </body>
 </html>
