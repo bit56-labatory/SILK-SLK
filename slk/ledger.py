@@ -330,16 +330,60 @@ class SilkLedgerNode:
 
         return header
 
+    def _ensure_cash_tables(self):
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS activity_log ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "address TEXT NOT NULL, "
+            "category TEXT NOT NULL, "
+            "summary TEXT NOT NULL, "
+            "usd_value REAL NOT NULL, "
+            "timestamp TEXT NOT NULL"
+            ");"
+        )
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS cash_susd_balances ("
+            "address TEXT PRIMARY KEY, "
+            "balance_susd REAL NOT NULL"
+            ");"
+        )
+
+    def _get_cash_susd_balance(self, address: str) -> float:
+        row = self.conn.execute(
+            "SELECT balance_susd FROM cash_susd_balances WHERE address = ?;",
+            (address,),
+        ).fetchone()
+        if row is None:
+            return 0.0
+        val = row["balance_susd"] if isinstance(row, dict) or hasattr(row, "keys") else row[0]
+        return round(float(val), 2)
+
+    def _set_cash_susd_balance(self, address: str, amount: float):
+        exists = self.conn.execute(
+            "SELECT 1 FROM cash_susd_balances WHERE address = ?;",
+            (address,),
+        ).fetchone()
+        if exists is None:
+            self.conn.execute(
+                "INSERT INTO cash_susd_balances (address, balance_susd) VALUES (?, ?);",
+                (address, round(float(amount), 2)),
+            )
+        else:
+            self.conn.execute(
+                "UPDATE cash_susd_balances SET balance_susd = ? WHERE address = ?;",
+                (round(float(amount), 2), address),
+            )
+
     def record_susd_deposit(self, address: str, usd_amount: float, bank_label: str) -> float:
         amt = round(float(usd_amount), 2)
         if amt <= 0:
             raise ValueError("Deposit amount must be above $0.00.")
         with self.conn:
+            self._ensure_cash_tables()
+            new_bal = round(self._get_cash_susd_balance(address) + amt, 2)
+            self._set_cash_susd_balance(address, new_bal)
             if hasattr(self, "susd_balances"):
-                self.susd_balances[address] = round(float(self.susd_balances.get(address, 0.0)) + amt, 2)
-                new_bal = self.susd_balances[address]
-            else:
-                new_bal = amt
+                self.susd_balances[address] = new_bal
             self.conn.execute(
                 "INSERT INTO activity_log (address, category, summary, usd_value, timestamp) "
                 "VALUES (?, ?, ?, ?, datetime('now'));",
@@ -352,14 +396,14 @@ class SilkLedgerNode:
         if amt <= 0:
             raise ValueError("Withdrawal amount must be above $0.00.")
         with self.conn:
+            self._ensure_cash_tables()
+            cur_bal = self._get_cash_susd_balance(address)
+            if cur_bal < amt:
+                raise ValueError(f"Insufficient sUSD balance (${cur_bal:.2f} available).")
+            new_bal = round(cur_bal - amt, 2)
+            self._set_cash_susd_balance(address, new_bal)
             if hasattr(self, "susd_balances"):
-                cur_bal = round(float(self.susd_balances.get(address, 0.0)), 2)
-                if cur_bal < amt:
-                    raise ValueError(f"Insufficient sUSD balance (${cur_bal:.2f} available).")
-                self.susd_balances[address] = round(cur_bal - amt, 2)
-                new_bal = self.susd_balances[address]
-            else:
-                new_bal = 0.0
+                self.susd_balances[address] = new_bal
             self.conn.execute(
                 "INSERT INTO activity_log (address, category, summary, usd_value, timestamp) "
                 "VALUES (?, ?, ?, ?, datetime('now'));",
