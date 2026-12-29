@@ -86,6 +86,7 @@
   <div id="app-shell" style="display:none;">
     <div class="tabs">
       <button type="button" class="tab-btn active" onclick="switchTab('pay', this)">Silk Pay</button>
+        <button type="button" class="silk-pill-btn" onclick="switchTab('cash', this)">Deposit / Withdraw</button>
       <button type="button" class="tab-btn" onclick="switchTab('markets', this)">Silk Investments</button>
       <button type="button" class="tab-btn" onclick="switchTab('academy', this)">Academy</button>
     </div>
@@ -248,7 +249,32 @@
     </div>
   </div>
 </div>
-<script>
+
+      <div id="tab-cash" class="view">
+        <div class="card">
+          <h3>Deposit &amp; Withdraw &middot; 1:1 sUSD (0% Fee)</h3>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button type="button" id="cash-mode-dep" class="silk-pill-btn active" onclick="setCashMode('deposit')">Deposit (USD &rarr; sUSD)</button>
+            <button type="button" id="cash-mode-wd" class="silk-pill-btn" onclick="setCashMode('withdraw')">Withdraw (sUSD &rarr; USD)</button>
+          </div>
+
+          <label id="cash-bank-label">Source Bank (Sandbox)</label>
+          <input id="cash-bank" type="text" value="Linked Checking ???? 4821 (Sandbox)" />
+
+          <label id="cash-amt-label">Amount (USD &rarr; sUSD, 1:1)</label>
+          <input id="cash-amount" type="number" min="0.01" step="0.01" placeholder="100.00" />
+
+          <p id="cash-hint" class="muted" style="margin:8px 0 0;">
+            1:1 USD &rarr; sUSD deposit &middot; 0% fee &middot; Sandbox ledger credit.
+          </p>
+
+          <button type="button" id="cash-submit-btn" class="btn" style="margin-top:10px;" onclick="submitCashTransfer()">
+            Deposit 1:1 to sUSD
+          </button>
+        </div>
+      </div>
+
+  <script>
   let sessionToken = localStorage.getItem("silk-token") || "";
   let currentUser = null;
   let deferredInstallPrompt = null;
