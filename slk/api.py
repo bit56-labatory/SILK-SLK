@@ -165,6 +165,7 @@ def auth_register(req: AuthRegisterRequest):
     wallet = HybridPQCWallet(clean_label, kyc_tier=req.kyc_tier)
     wallet.save_keystore(KEYSTORE_DIR, req.passphrase)
     node.fund_test_account(wallet.address, 100.0)
+    node.seal_block()
     liquidity_pool.ensure_user_portfolio(wallet.address, default_susd=50.0)
     token = _issue_session_token(wallet.label, wallet.address)
     return {"token": token, "label": wallet.label, "address": wallet.address, "kyc_tier": wallet.kyc_tier}
