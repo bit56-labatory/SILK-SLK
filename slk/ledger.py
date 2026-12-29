@@ -268,6 +268,18 @@ class SilkLedgerNode:
         return f"[ACCEPTED TO MEMPOOL] TxHash={tx.tx_hash()[:16]}... | AI_Risk={risk_score}"
 
     def seal_block(self) -> dict:
+        if getattr(self.conn, 'dialect', 'sqlite') == 'postgres':
+            self.conn.execute('SELECT pg_advisory_xact_lock(73190421);')
+            tip = self.conn.execute(
+                'SELECT height, block_hash FROM blocks ORDER BY height DESC LIMIT 1;'
+            ).fetchone()
+            if tip is not None:
+                tip_h = tip['height'] if isinstance(tip, dict) else tip[0]
+                tip_hash = tip['block_hash'] if isinstance(tip, dict) else tip[1]
+                if hasattr(self, 'height'):
+                    self.height = int(tip_h)
+                if hasattr(self, 'last_hash'):
+                    self.last_hash = tip_hash
         prev_block = self.chain[-1]
         executed_txs = []
 
