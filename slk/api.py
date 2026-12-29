@@ -675,3 +675,24 @@ def withdraw_susd_to_bank(req: CashTransferRequest, authorization: str = Header(
         "payout_usd": amt,
         "balance_susd": new_bal,
     }
+@app.get("/app/me")
+def app_me(authorization: str = Header(default="")):
+    label, address = _verify_session_token(authorization)
+    node._ensure_cash_tables()
+    susd_bal = node._get_cash_susd_balance(address)
+    if hasattr(node, "susd_balances"):
+        node.susd_balances[address] = susd_bal
+    slk_bal = round(int(node.balances.get(address, 0)) / 100_000_000, 8)
+    rows = node.conn.execute(
+        "SELECT timestamp, category, summary, usd_value FROM activity_log "
+        "WHERE address = ? ORDER BY id DESC;",
+        (address,),
+    ).fetchall()
+    activity = [dict(r) for r in rows] if rows else []
+    return {
+        "label": label,
+        "address": address,
+        "balance_susd": susd_bal,
+        "balance_slk": slk_bal,
+        "activity": activity,
+    }
