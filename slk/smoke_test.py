@@ -61,6 +61,24 @@ def run_smoke_test():
     proof = client.get(f"/proofs/account/{me.json()['address']}")
     assert proof.status_code == 200 and proof.json()["verified"] is True, proof.text
 
+    cash_dep = client.post(
+        "/app/deposit-susd",
+        headers=headers,
+        json={"usd_amount": 25.00, "bank_label": "Smoke Checking (Sandbox)"},
+    )
+    assert cash_dep.status_code == 200, cash_dep.text
+    dep_json = cash_dep.json()
+    assert dep_json["fee_usd"] == 0.0 and dep_json["credited_susd"] == 25.0, dep_json
+
+    cash_wd = client.post(
+        "/app/withdraw-susd",
+        headers=headers,
+        json={"usd_amount": 10.00, "bank_label": "Smoke Checking (Sandbox)"},
+    )
+    assert cash_wd.status_code == 200, cash_wd.text
+    wd_json = cash_wd.json()
+    assert wd_json["fee_usd"] == 0.0 and wd_json["payout_usd"] == 10.0, wd_json
+
     print(f"PASS: register, login, 0% sUSD pay, 0.3% SLK swap, quiz, and AI quarantine verified for {handle}")
 
 if __name__ == "__main__":
